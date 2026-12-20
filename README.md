@@ -128,11 +128,11 @@ Next: [write your first project](docs/getting-started.md).
 ## How it works
 
 ```mermaid
-flowchart LR
-    S["BRD and stories"] --> P["Parse"] --> IR["Typed IR"] --> C{"Check"}
-    C -->|clean| A[".aspec files"] --> G["AI agent"]
-    C -->|errors| D["Diagnostics"]
-    D -.->|fix| S
+flowchart TD
+    S["BRD and user stories, English or Arabic"] --> P["Parse into a typed IR"]
+    P --> C["Check with the Z3 solver"]
+    C -->|clean| A[".aspec files for the AI agent"]
+    C -->|errors| D["Diagnostics for the author"]
 ```
 
 - **Controlled language.** Rules follow the EARS pattern (Easy Approach to Requirements Syntax). Acceptance criteria follow Given/When/Then. Ordinary code parses both.
