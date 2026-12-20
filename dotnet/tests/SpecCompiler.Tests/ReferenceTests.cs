@@ -263,6 +263,30 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public void Two_stories_with_one_id_are_an_error_not_a_lost_story()
+    {
+        using var p = new TestProject(Brd);
+        p.Build().AssertClean();
+        File.Copy(p.PathOf(TestProject.Story014), p.PathOf("stories/STORY-099.yaml"));
+        var res = p.Build();                                       // the tree alone would say "up to date"
+        Assert.Equal(BuildStatus.Failed, res.Status);
+        var d = Assert.Single(res.Diagnostics);
+        Assert.Equal(("E-DUP-ID", "STORY-014", "stories/STORY-099.yaml"), (d.Str("code"), d.Str("node_id"), d.Str("source_span")));
+        Assert.Contains("stories/STORY-014.yaml", d.Str("message"));
+    }
+
+    [Theory]
+    [InlineData("id: REQ-002", "id: REQ-001", "REQ-001")]
+    [InlineData("id: SEC-02", "id: SEC-01", "SEC-01")]
+    public void Repeated_id_in_the_brd(string old, string replacement, string node)
+    {
+        using var p = new TestProject(Brd);
+        p.Edit("brd.yaml", old, replacement);
+        var d = Assert.Single(p.Build().Diagnostics);
+        Assert.Equal(("E-DUP-ID", node), (d.Str("code"), d.Str("node_id")));
+    }
+
+    [Fact]
     public void Requirement_without_a_story_is_an_error()
     {
         using var p = new TestProject(Brd);

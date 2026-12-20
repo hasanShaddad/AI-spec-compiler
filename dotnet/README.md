@@ -15,15 +15,20 @@ The executable contains .NET and the Z3 solver. Z3 itself needs the Microsoft Vi
 
 ## Use as a library
 
-`AISpecCompiler` compiles in memory, inside your application. It is not on nuget.org. Build it and add it from a folder:
+`AISpecCompiler` compiles in memory, inside your application. It is on [nuget.org](https://www.nuget.org/packages/AISpecCompiler):
+
+```powershell
+dotnet add package AISpecCompiler
+```
+
+To use a local build instead, pack it and add the folder as a source:
 
 ```powershell
 dotnet pack src/SpecCompiler -c Release -o dist
 dotnet nuget add source <full path of dist> --name ai-spec-compiler
-dotnet add <your project> package AISpecCompiler
 ```
 
-The API and a sample are in [`PACKAGE.md`](src/SpecCompiler/PACKAGE.md). The application must target .NET 10 and run on Windows x64, with the same Visual C++ Redistributable.
+The API, samples and troubleshooting are in [`PACKAGE.md`](src/SpecCompiler/PACKAGE.md). The application must target .NET 10 and run on Windows x64, with the same Visual C++ Redistributable.
 
 ## Build and test
 

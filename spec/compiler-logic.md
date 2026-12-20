@@ -7,6 +7,7 @@ The algorithms behind each stage, in language-neutral pseudocode. This is the co
 ```
 build(project_dir, previous_manifest):
     sources   = load_sources(project_dir)            # stories + shared files
+    if any ID is used twice: return failure(E-DUP-ID)   # section 3
     tree      = merkle(sources)                      # section 3
     if tree.root == previous_manifest.source_root:
         return previous_manifest                     # nothing changed
@@ -36,6 +37,8 @@ Applied to every leaf before hashing. A cosmetic edit must leave the hash unchan
 The same function feeds the parser, so a cosmetic edit changes neither the hash nor the parse. The stored source is never rewritten.
 
 ## 3. Merkle tree
+
+Units are identified by ID, so two units with one ID would silently become one. Before the tree is built, the IDs of the stories, the BRD sections and the requirements are checked. Each repeated ID is an `E-DUP-ID` that names where it is used, and the build stops there: no other diagnostic is reported and no file is written, also when a previous manifest exists. Repeated IDs inside the model, and rules that share an ID across stories, are found by validation pass 2.
 
 Leaves are the smallest units a person edits independently.
 

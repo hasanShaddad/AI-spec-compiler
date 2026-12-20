@@ -123,13 +123,17 @@ The result is in `examples/leave-request/out/`:
 | `manifest.json` | Hashes of every source and output |
 | `diagnostics.json` | Errors and warnings |
 
-**As a .NET library**, inside your own application, text in and text out:
+**As a .NET library**, from [NuGet](https://www.nuget.org/packages/AISpecCompiler), inside your own application, text in and text out:
+
+```
+dotnet add package AISpecCompiler
+```
 
 ```csharp
 SpecResult result = Compiler.Compile(new SpecSources { Model = modelYaml, Brd = brdYaml, Stories = stories });
 ```
 
-The package is not on nuget.org yet. [Build it and add it from a folder](dotnet/README.md#use-as-a-library).
+[Library guide](dotnet/src/SpecCompiler/PACKAGE.md): samples, errors, API and limits.
 
 Next: [write your first project](docs/getting-started.md).
 

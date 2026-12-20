@@ -20,7 +20,7 @@ Checks run in stages. Later stages need a sound specification, so fixing one err
 | `E-MODEL` | `model.yaml` cannot be used as written | Correct the part the message names |
 | `E-REF` | An actor, entity, attribute, event, rule, requirement or section does not exist | Fix the spelling, or declare the name |
 | `E-AMBIG-ATTR` | Two entities in `uses` have this attribute | Write `Entity.attribute` |
-| `E-DUP-ID` | Two nodes have the same ID | Give one of them a new ID; never reuse an old one |
+| `E-DUP-ID` | Two nodes have the same ID. For stories, sections and requirements the build stops here, so this is the only error shown | Give one of them a new ID; never reuse an old one |
 | `E-TYPE` | A value or comparison does not fit the attribute's type, values or bounds | Correct the value, or the attribute in `model.yaml` |
 | `E-SCHEMA` | The intermediate representation breaks its schema, for example a story with no acceptance item | Add or correct the part at the path shown |
 

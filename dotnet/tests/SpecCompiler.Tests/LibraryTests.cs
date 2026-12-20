@@ -77,6 +77,20 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Two_stories_with_one_id_return_an_error_and_no_files()
+    {
+        var s = Example(TestProject.Brd);
+        var result = Compiler.Compile(new SpecSources
+        {
+            Model = s.Model, Brd = s.Brd,
+            Stories = new Dictionary<string, string>(s.Stories) { ["copy.yaml"] = s.Stories["STORY-014.yaml"] },
+        });
+        Assert.Empty(result.Files);
+        Assert.Equal("E-DUP-ID STORY-014: duplicate ID, already used in stories/copy.yaml  [stories/STORY-014.yaml]",
+            Assert.Single(result.Diagnostics).ToString());
+    }
+
+    [Fact]
     public void Deep_nesting_does_not_end_the_process()
     {
         var result = Compiler.Compile(With(Example(TestProject.En), model: new string('[', 100_000)));

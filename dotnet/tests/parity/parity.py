@@ -107,6 +107,8 @@ CASES = [
     ("order on an enum", EN, [(S14, DRAFT, DRAFT + "  - status is at least 3.\n")]),
     ("permission without event", EN, [(MODEL, "can: [LeaveRequest.submit]", "can: [LeaveRequest.submit, LeaveRequest.fly]")]),
     ("duplicate ids", EN, [(MODEL, "id: ACT-002", "id: ACT-001")]),
+    ("duplicate story id", BRD, [(S15, "id: STORY-015", "id: STORY-014"), (S17, "id: STORY-017", "id: STORY-014")]),
+    ("duplicate requirement and section", BRD, [("brd.yaml", "id: REQ-002", "id: REQ-001"), ("brd.yaml", "id: SEC-02", "id: SEC-01")]),
     ("uncovered requirement", BRD, [(S17, "covers: [REQ-006, REQ-007, REQ-008]", "covers: [REQ-006, REQ-008]")]),
     ("unknown requirement", BRD, [(S16, "covers: [REQ-005, REQ-008]", "covers: [REQ-005, REQ-099]")]),
     ("no covers", BRD, [(S16, "covers: [REQ-005, REQ-008]\n", "")]),

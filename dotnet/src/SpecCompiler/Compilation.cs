@@ -1,21 +1,41 @@
 namespace SpecCompiler;
 
-/// <summary>The loaded sources of one project. Stories are keyed by ID, in file name order.</summary>
-internal sealed record ProjectSources(Map Model, OrderedDictionary<string, (string FileName, Map Raw)> Stories, Map? Brd)
+/// <summary>
+/// The loaded sources of one project. Stories are keyed by ID, in file name order. Compile them only if
+/// <paramref name="Duplicates"/> is empty: a repeated ID replaces a unit.
+/// </summary>
+internal sealed record ProjectSources(
+    Map Model, OrderedDictionary<string, (string FileName, Map Raw)> Stories, Map? Brd, List<Map> Duplicates)
 {
     public IEnumerable<Map> RawStories => Stories.Values.Select(s => s.Raw);
 
     public static ProjectSources Load(string model, IEnumerable<(string Name, string Text)> stories, string? brd)
     {
         var modelRaw = Yaml("model.yaml", model);
-        var loaded = new OrderedDictionary<string, (string, Map)>();
+        var loaded = new OrderedDictionary<string, (string FileName, Map)>();
+        var duplicates = new List<Map>();
         foreach (var (name, text) in stories.OrderBy(s => s.Name.ToLowerInvariant(), CodePointComparer.Instance))
         {
             var raw = Yaml("stories/" + name, text);
-            loaded[InFile("stories/" + name, () => raw.Str("id"))] = (name, raw);
+            string id = InFile("stories/" + name, () => raw.Str("id"));
+            if (!loaded.TryAdd(id, (name, raw)))
+                duplicates.Add(Duplicate(id, $"duplicate ID, already used in stories/{loaded[id].FileName}", "stories/" + name));
         }
-        return new(modelRaw, loaded, brd is null ? null : Yaml("brd.yaml", brd));
+        var brdRaw = brd is null ? null : Yaml("brd.yaml", brd);
+        if (brdRaw is not null)
+            foreach (string kind in (string[])["sections", "requirements"])
+            {
+                var seen = new HashSet<string>();
+                foreach (string id in InFile("brd.yaml", () => brdRaw.MapsOrEmpty(kind).Select(u => u.Str("id")).ToList()))
+                    if (!seen.Add(id)) duplicates.Add(Duplicate(id, $"duplicate ID in {kind}", "brd.yaml"));
+            }
+        return new(modelRaw, loaded, brdRaw, duplicates);
     }
+
+    private static Map Duplicate(string id, string message, string place) => new()
+    {
+        ["code"] = "E-DUP-ID", ["severity"] = "error", ["node_id"] = id, ["message"] = message, ["source_span"] = place,
+    };
 
     public static T InFile<T>(string file, Func<T> action)
     {
@@ -52,7 +72,7 @@ internal static class Compilation
     /// <param name="fragment">Gives the compiled story for a cache key: from a cache, or by calling the function.</param>
     public static CompilationOutput Run(ProjectSources sources, MerkleTree tree, Map prev, Func<string, Func<Map>, Map> fragment)
     {
-        var (modelRaw, stories, brd) = sources;
+        var (modelRaw, stories, brd, _) = sources;
         var stale = StaleStories(prev, sources.RawStories, tree);
 
         Model model;

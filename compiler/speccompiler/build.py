@@ -15,6 +15,29 @@ VERSIONS = {"compiler_version": COMPILER_VERSION, "ir_schema_version": IR_VERSIO
 GROUPS = ("requires", "rules", "ensures", "acceptance")
 
 
+def duplicate_ids(stories, brd=None):
+    """Units are keyed by ID: a repeated one would silently replace the other. stories: [(file name, raw)]."""
+    out, first = [], {}
+
+    def error(uid, message, span):
+        out.append({"code": "E-DUP-ID", "severity": "error", "node_id": str(uid), "message": message, "source_span": span})
+
+    for fname, raw in stories:
+        sid = str(raw["id"])
+        if sid in first:
+            error(sid, f"duplicate ID, already used in stories/{first[sid]}", f"stories/{fname}")
+        else:
+            first[sid] = fname
+    for kind in ("sections", "requirements"):
+        seen = set()
+        for u in (brd or {}).get(kind) or []:
+            uid = str(u["id"])
+            if uid in seen:
+                error(uid, f"duplicate ID in {kind}", "brd.yaml")
+            seen.add(uid)
+    return out
+
+
 def unit_hash(kind, uid, raw):
     return H(kind, uid, canonical_json(normalize_tree(raw)))
 
@@ -115,13 +138,14 @@ def build(project_dir, out_dir=None, force=False):
     stats = {"stories": 0, "parsed": 0, "cache_hits": 0, "emitted": 0, "unchanged": 0, "changed_nodes": []}
 
     model_raw = yaml.safe_load((project_dir / "model.yaml").read_text(encoding="utf-8"))
-    stories = {}
-    for f in sorted((project_dir / "stories").glob("*.yaml")):
-        raw = yaml.safe_load(f.read_text(encoding="utf-8"))
-        stories[raw["id"]] = (f.name, raw)
+    loaded = [(f.name, yaml.safe_load(f.read_text(encoding="utf-8")))
+              for f in sorted((project_dir / "stories").glob("*.yaml"))]
+    stories = {raw["id"]: (fname, raw) for fname, raw in loaded}
     stats["stories"] = len(stories)
     brd_path = project_dir / "brd.yaml"
     brd = yaml.safe_load(brd_path.read_text(encoding="utf-8")) if brd_path.exists() else None
+    if duplicates := duplicate_ids(loaded, brd):
+        return {"status": "failed", "diagnostics": duplicates, "stats": stats, "manifest": None}
     tree = merkle(model_raw, stories, brd)
 
     manifest_path = out_dir / "manifest.json"

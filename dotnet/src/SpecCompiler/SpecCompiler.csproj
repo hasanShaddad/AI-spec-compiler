@@ -15,7 +15,8 @@
     <!-- no paths of the build machine in the package -->
     <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
+    <PackageReleaseNotes>Two stories, requirements or BRD sections with the same ID are now the error E-DUP-ID. Before, one of them was dropped without a message. Full documentation in the readme.</PackageReleaseNotes>
     <Authors>Hassan Shaddad</Authors>
     <Description>Compile a BRD and user stories (YAML, in English or Arabic) into a compact, checked specification for AI coding agents, in memory. Deterministic, no language model. Finds conflicts and gaps in business rules with the Z3 SMT solver.</Description>
     <PackageTags>spec-driven-development;ai-agents;requirements;brd;user-stories;ears;gherkin;z3;arabic</PackageTags>

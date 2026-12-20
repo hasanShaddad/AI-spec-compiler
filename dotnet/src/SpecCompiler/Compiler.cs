@@ -99,8 +99,9 @@ public static class Compiler
             try
             {
                 var loaded = ProjectSources.Load(sources.Model, sources.Stories.Select(f => (f.Key, f.Value)), sources.Brd);
-                var tree = new MerkleTree(loaded.Model, loaded.RawStories, loaded.Brd);
-                var output = Compilation.Run(loaded, tree, prev, (_, compile) => compile());
+                var output = loaded.Duplicates.Count > 0
+                    ? new CompilationOutput(loaded.Duplicates, [], null)
+                    : Compilation.Run(loaded, new MerkleTree(loaded.Model, loaded.RawStories, loaded.Brd), prev, (_, compile) => compile());
                 return new SpecResult([.. output.Diagnostics.Select(SpecDiagnostic.From)], output.Files);
             }
             catch (SourceException e)

@@ -264,6 +264,25 @@ def test_full_arabic_brd_builds_clean_and_matches_golden(project):
     assert "| REQ-004 | business_rule | active | STORY-015 | RULE-032 |" in trace
 
 
+def test_two_stories_with_one_id_are_an_error_not_a_lost_story(project):
+    p = project(BRD)
+    assert build(p)["status"] == "built"
+    shutil.copy(story_path(p), p / "stories" / "STORY-099.yaml")
+    res = build(p)                                         # the tree alone would say "up to date"
+    assert res["status"] == "failed"
+    assert [(d["code"], d["node_id"], d["source_span"]) for d in res["diagnostics"]] == [
+        ("E-DUP-ID", "STORY-014", "stories/STORY-099.yaml")]
+    assert "stories/STORY-014.yaml" in res["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("old, new, node", [
+    ("id: REQ-002", "id: REQ-001", "REQ-001"), ("id: SEC-02", "id: SEC-01", "SEC-01")])
+def test_repeated_id_in_the_brd(project, old, new, node):
+    p = project(BRD)
+    edit_file(p / "brd.yaml", old, new)
+    assert [(d["code"], d["node_id"]) for d in build(p)["diagnostics"]] == [("E-DUP-ID", node)]
+
+
 def test_requirement_without_a_story_is_an_error(project):
     p = project(BRD)
     edit_file(p / "stories" / "STORY-017.yaml", "covers: [REQ-006, REQ-007, REQ-008]", "covers: [REQ-006, REQ-008]")

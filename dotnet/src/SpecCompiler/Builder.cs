@@ -23,6 +23,7 @@ internal static class Builder
         string manifestPath = Path.Combine(outDir, "manifest.json");
         var sources = LoadFolder(projectDir);
         var stats = new BuildStats { Stories = sources.Stories.Count };
+        if (sources.Duplicates.Count > 0) return new(BuildStatus.Failed, sources.Duplicates, stats, null);
         var tree = new MerkleTree(sources.Model, sources.RawStories, sources.Brd);
 
         Map prev = !force && File.Exists(manifestPath) ? ReadJson(manifestPath) : [];
