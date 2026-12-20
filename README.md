@@ -129,14 +129,10 @@ Next: [write your first project](docs/getting-started.md).
 
 ```mermaid
 flowchart LR
-    BRD["BRD and user stories<br/>English or Arabic"] --> Hash["Hash<br/>Merkle tree"]
-    Hash --> Parse["Parse<br/>one grammar"]
-    Parse --> IR["Typed IR<br/>JSON Schema"]
-    IR --> Check["Check<br/>Z3 solver"]
-    Check -->|clean| Emit["Emit"]
-    Check -->|errors| Author["Diagnostics<br/>back to the author"]
-    Emit --> Spec[".aspec files<br/>trace report"]
-    Spec --> Agent["AI coding agent"]
+    S["BRD and stories"] --> P["Parse"] --> IR["Typed IR"] --> C{"Check"}
+    C -->|clean| A[".aspec files"] --> G["AI agent"]
+    C -->|errors| D["Diagnostics"]
+    D -.->|fix| S
 ```
 
 - **Controlled language.** Rules follow the EARS pattern (Easy Approach to Requirements Syntax). Acceptance criteria follow Given/When/Then. Ordinary code parses both.
