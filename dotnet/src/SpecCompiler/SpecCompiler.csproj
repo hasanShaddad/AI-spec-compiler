@@ -15,13 +15,14 @@
     <!-- no paths of the build machine in the package -->
     <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
-    <Version>0.1.2</Version>
-    <PackageReleaseNotes>A key written twice in one YAML mapping, such as a rule ID in one story, is now the error E-SOURCE with both lines. Before, the first one was dropped without a message.</PackageReleaseNotes>
+    <Version>0.1.3</Version>
+    <PackageReleaseNotes>Package logo and a clearer description. The compiler is the same as in 0.1.2.</PackageReleaseNotes>
     <Authors>Hassan Shaddad</Authors>
-    <Description>Compile a BRD and user stories (YAML, in English or Arabic) into a compact, checked specification for AI coding agents, in memory. Deterministic, no language model. Finds conflicts and gaps in business rules with the Z3 SMT solver.</Description>
+    <Description>Turn a BRD and user stories into a short, checked spec that AI coding agents can build from. It finds conflicting rules, missing cases and uncovered requirements before any code is written. English and Arabic. Deterministic, with no LLM calls.</Description>
     <PackageTags>spec-driven-development;ai-agents;requirements;brd;user-stories;ears;gherkin;z3;arabic</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/hasanShaddad/AI-spec-compiler</PackageProjectUrl>
     <RepositoryUrl>https://github.com/hasanShaddad/AI-spec-compiler</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -35,6 +36,8 @@
   <ItemGroup>
     <!-- The schema in spec/ is the contract; the assembly carries a copy of it. -->
     <EmbeddedResource Include="../../../spec/ir.schema.json" LogicalName="ir.schema.json" />
+    <!-- exported from icon.svg -->
+    <None Include="icon.png" Pack="true" PackagePath="/" />
     <None Include="PACKAGE.md" Pack="true" PackagePath="/" />
     <None Include="../../../NOTICE" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="speccompiler" />
