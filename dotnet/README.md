@@ -1,6 +1,6 @@
 # Spec compiler for .NET
 
-A C# port of the Python reference in [`compiler/`](../compiler/README.md). Same commands, same output files, same hashes. It ships as one Windows executable.
+A C# port of the Python reference in [`compiler/`](../compiler/README.md). Same commands, same output files, same hashes. It ships as one Windows executable and as a library package.
 
 ## Use
 
@@ -13,13 +13,25 @@ Exit codes: 0 success, 1 failed build or unreadable source, 2 wrong usage.
 
 The executable contains .NET and the Z3 solver. Z3 itself needs the Microsoft Visual C++ Redistributable 2015-2022 (x64), which most Windows machines already have. Without it the compiler stops and says so.
 
+## Use as a library
+
+`AISpecCompiler` compiles in memory, inside your application. It is not on nuget.org. Build it and add it from a folder:
+
+```powershell
+dotnet pack src/SpecCompiler -c Release -o dist
+dotnet nuget add source <full path of dist> --name ai-spec-compiler
+dotnet add <your project> package AISpecCompiler
+```
+
+The API and a sample are in [`PACKAGE.md`](src/SpecCompiler/PACKAGE.md). The application must target .NET 10 and run on Windows x64, with the same Visual C++ Redistributable.
+
 ## Build and test
 
 Needs the .NET 10 SDK (`global.json` pins it).
 
 ```powershell
 dotnet test
-dotnet publish src/SpecCompiler -c Release -r win-x64 -o dist
+dotnet publish src/SpecCompiler.Cli -c Release -r win-x64 -o dist
 python tests/parity/parity.py dist/speccompiler.exe 300
 ```
 
@@ -35,10 +47,13 @@ python tests/parity/parity.py dist/speccompiler.exe 300
 | `Model.cs` | Shared model and aliases | `model.py` |
 | `SentenceParser.cs`, `StoryCompiler.cs` | Grammar; lowering to IR | `parser.py` |
 | `AspecEmitter.cs` | `.aspec` text | `emit_aspec.py` |
-| `MerkleTree.cs`, `Builder.cs` | Tree, cache, manifest, trace report | `build.py` |
+| `MerkleTree.cs`, `Compilation.cs` | Tree, manifest, outputs and trace report, in memory | `build.py` |
+| `Builder.cs` | Project folder, cache and output files | `build.py` |
+| `Compiler.cs` | Public API of the package | none |
+| `../SpecCompiler.Cli/Program.cs` | Command line | `__main__.py` |
 | `SchemaValidator.cs`, `IrIndex.cs`, `SmtEncoder.cs`, `AcceptanceRun.cs`, `Validator.cs` | Validation passes | `validate.py` |
 
-`tests/SpecCompiler.Tests/ReferenceTests.cs` holds one test for each Python test. `PortTests.cs` covers what is specific to the port. `Fixtures/*.manifest.json` were written by the Python compiler; regenerate them only when the specified behaviour changes.
+`tests/SpecCompiler.Tests/ReferenceTests.cs` holds one test for each Python test. `PortTests.cs` covers what is specific to the port, and `LibraryTests.cs` the public API. `Fixtures/*.manifest.json` were written by the Python compiler; regenerate them only when the specified behaviour changes.
 
 The compiler, IR and grammar versions equal those of Python, so each compiler accepts the manifest and cache of the other. Change them in both places.
 
@@ -48,6 +63,7 @@ The compiler, IR and grammar versions equal those of Python, so each compiler ac
 2. Files are always written with LF. The reference writes CRLF on Windows. Hashes are equal, because they are taken over the text.
 3. YAML that misleads stops with a message that names the line, for example a key named `on` or a bare date. The reference stops with a traceback.
 4. Tabs inside plain YAML text are accepted as spaces. The reference rejects them.
+5. YAML nested more than 100 levels deep is an error, because a stack overflow would end the host application.
 
 Values inside counter-examples may differ: the solver may return any case that fits.
 

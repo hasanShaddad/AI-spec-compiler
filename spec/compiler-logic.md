@@ -201,7 +201,20 @@ Every output item carries `REQ -> STORY -> TASK -> TC` IDs and the source root h
 
 An approval is valid only while the node's hash equals the approved hash.
 
-## 12. Not covered yet
+## 12. Library interface
+
+An implementation may also offer the compiler as a library. It differs from the command line only in where text comes from and goes to.
+
+```
+compile(model_text, brd_text?, { file_name: story_text }, previous_manifest?) -> { diagnostics, files }
+```
+
+- `files` maps the relative path of each output to its text, byte for byte what the command line writes. It is empty when there is an error.
+- All files are returned on every call, also when nothing changed. The previous manifest is used only to find stale stories (section 8.1).
+- A source that cannot be read (invalid YAML, a missing key, nesting deeper than 100 levels) is the diagnostic `E-SOURCE`. The command line prints the same message without a code.
+- The result does not depend on the culture, the folder or the thread of the caller.
+
+## 13. Not covered yet
 
 - Arabic morphology beyond declared aliases, and Arabic diagnostics.
 - The model-assisted rewrite of free text, the plan emitter and the test emitter (reference implementation).

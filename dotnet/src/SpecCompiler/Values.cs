@@ -3,14 +3,14 @@ using System.Numerics;
 namespace SpecCompiler;
 
 /// <summary>A source file does not have the expected shape. Reported as one clean message, exit code 1.</summary>
-public sealed class SourceException(string message) : Exception(message);
+internal sealed class SourceException(string message) : Exception(message);
 
 /// <summary>
 /// A mapping that keeps insertion order, which is the order of keys in ir.json.
 /// Loaded YAML, the IR and the manifest share one value model:
 /// null, bool, BigInteger, double, string, List&lt;object?&gt; and Map.
 /// </summary>
-public sealed class Map : OrderedDictionary<string, object?>
+internal sealed class Map : OrderedDictionary<string, object?>
 {
     public Map() { }
 
@@ -55,7 +55,7 @@ public sealed class Map : OrderedDictionary<string, object?>
 }
 
 /// <summary>Comparison rules for values, equal to those of the Python reference.</summary>
-public static class Value
+internal static class Value
 {
     public static bool Truthy(object? v) => v switch
     {
@@ -131,7 +131,7 @@ public static class Value
 }
 
 /// <summary>Orders strings by Unicode code point, as Python does. .NET ordinal order uses UTF-16 units.</summary>
-public sealed class CodePointComparer : IComparer<string>
+internal sealed class CodePointComparer : IComparer<string>
 {
     public static readonly CodePointComparer Instance = new();
 

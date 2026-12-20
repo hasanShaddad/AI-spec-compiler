@@ -18,7 +18,7 @@ pip install -r requirements.txt
 
 ```powershell
 cd AI-spec-compiler/dotnet
-dotnet publish src/SpecCompiler -c Release -r win-x64 -o dist
+dotnet publish src/SpecCompiler.Cli -c Release -r win-x64 -o dist
 ```
 
 ## 2. Describe the business: `model.yaml`

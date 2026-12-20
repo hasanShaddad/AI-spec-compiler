@@ -3,7 +3,7 @@ using Microsoft.Z3;
 namespace SpecCompiler;
 
 /// <summary>Validation passes (compiler-logic.md, section 8). Deterministic; no language model.</summary>
-public sealed class Validator
+internal sealed class Validator
 {
     private readonly Map _ir;
     private readonly IrIndex _ix;

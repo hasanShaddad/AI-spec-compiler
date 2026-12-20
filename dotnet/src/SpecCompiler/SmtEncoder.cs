@@ -4,10 +4,10 @@ using Microsoft.Z3;
 namespace SpecCompiler;
 
 /// <summary>The state after a rule row fires: changed attributes, and who was notified.</summary>
-public sealed record SymbolicState(OrderedDictionary<string, Expr> Values, Dictionary<string, BoolExpr> Notified);
+internal sealed record SymbolicState(OrderedDictionary<string, Expr> Values, Dictionary<string, BoolExpr> Notified);
 
 /// <summary>Predicates to Z3. Strings and enum values are interned as integers.</summary>
-public sealed class SmtEncoder(IrIndex ix, Context ctx)
+internal sealed class SmtEncoder(IrIndex ix, Context ctx)
 {
     private const uint TimeoutMs = 5000;
     private readonly Dictionary<string, int> _codes = [];

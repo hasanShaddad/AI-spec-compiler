@@ -7,13 +7,13 @@ using YamlDotNet.Core.Events;
 namespace SpecCompiler;
 
 /// <summary>A YAML date. It has no JSON form, so it is an error as soon as it would be hashed.</summary>
-public sealed record YamlTimestamp(string Text, long Line);
+internal sealed record YamlTimestamp(string Text, long Line);
 
 /// <summary>
 /// Loads YAML with the YAML 1.1 typing rules of the reference (PyYAML safe_load): bare yes/no/on/off are
 /// booleans, 010 is octal, 1:30 is base 60. YamlDotNet supplies the events; the typing is done here.
 /// </summary>
-public static partial class YamlLoader
+internal static partial class YamlLoader
 {
     private const string TagPrefix = "tag:yaml.org,2002:";
 
@@ -50,7 +50,9 @@ public static partial class YamlLoader
 
     private sealed class Reader(IParser parser)
     {
+        private const int MaxDepth = 100;   // a stack overflow cannot be caught and would end the host process
         private readonly Dictionary<AnchorName, object?> _anchors = [];
+        private int _depth;
 
         public object? Document()
         {
@@ -64,6 +66,13 @@ public static partial class YamlLoader
         }
 
         private object? Node()
+        {
+            if (++_depth > MaxDepth) throw new SourceException($"line {parser.Current!.Start.Line}: nested more than {MaxDepth} levels deep");
+            try { return NodeAtDepth(); }
+            finally { _depth--; }
+        }
+
+        private object? NodeAtDepth()
         {
             if (parser.TryConsume<AnchorAlias>(out var alias))
                 return _anchors.TryGetValue(alias.Value, out var known)

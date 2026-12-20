@@ -5,16 +5,16 @@ using System.Text.RegularExpressions;
 
 namespace SpecCompiler;
 
-public enum TokenKind { Keyword, Punctuation, Name, Number, End }
+internal enum TokenKind { Keyword, Punctuation, Name, Number, End }
 
 /// <summary>Value is a string, or a BigInteger or double for numbers, or null at the end.</summary>
-public readonly record struct Token(TokenKind Kind, object? Value);
+internal readonly record struct Token(TokenKind Kind, object? Value);
 
 /// <summary>
 /// Phrase tables. English and Arabic sentences reduce to one token stream.
 /// Both tables are applied together, so mixed sentences need no language switch.
 /// </summary>
-public static partial class Lexicon
+internal static partial class Lexicon
 {
     private static readonly (string Token, string[] Phrases)[] En =
     [

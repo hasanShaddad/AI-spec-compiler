@@ -11,7 +11,7 @@ python -m pytest -q
 ```bash
 cd dotnet                                                         # needs the .NET 10 SDK
 dotnet test
-dotnet publish src/SpecCompiler -c Release -r win-x64 -o dist
+dotnet publish src/SpecCompiler.Cli -c Release -r win-x64 -o dist
 python tests/parity/parity.py dist/speccompiler.exe 300           # same inputs through both compilers
 ```
 

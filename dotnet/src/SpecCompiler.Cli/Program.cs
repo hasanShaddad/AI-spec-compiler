@@ -13,7 +13,7 @@ return CommandLine.Run(args, stdout, stderr);
 namespace SpecCompiler
 {
     /// <summary>Exit codes: 0 success, 1 failed build or unreadable source, 2 wrong usage.</summary>
-    public static class CommandLine
+    internal static class CommandLine
     {
         private const string Usage = """
             usage: speccompiler build <project> [-o OUT] [--force]
@@ -60,10 +60,9 @@ namespace SpecCompiler
                 stderr.WriteLine($"speccompiler: error: {e.Message}");
                 return 1;
             }
-            catch (Exception e) when (e is DllNotFoundException || e.InnerException is DllNotFoundException)
+            catch (Exception e) when (Compiler.SolverError(e))
             {
-                stderr.WriteLine("speccompiler: error: the Z3 solver (libz3.dll) did not load. "
-                                 + "Install the Microsoft Visual C++ Redistributable 2015-2022 (x64) and run again.");
+                stderr.WriteLine($"speccompiler: error: {Compiler.SolverMissing}");
                 return 1;
             }
             catch (Exception e)

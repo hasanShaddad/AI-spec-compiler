@@ -7,7 +7,7 @@ namespace SpecCompiler;
 /// JsonSchema.Net is neither MIT nor Apache 2.0. An unknown keyword is an error, never ignored, so the
 /// schema cannot grow past what is checked here. Order and text of errors follow Python's jsonschema.
 /// </summary>
-public sealed class SchemaValidator
+internal sealed class SchemaValidator
 {
     public sealed record Error(string Path, string Message);
 

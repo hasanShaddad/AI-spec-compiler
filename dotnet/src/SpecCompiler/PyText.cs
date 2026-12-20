@@ -8,7 +8,7 @@ namespace SpecCompiler;
 /// Text forms of values. The golden files were written by the Python reference, so
 /// numbers, booleans and quoted values in outputs and messages follow its formatting.
 /// </summary>
-public static class PyText
+internal static class PyText
 {
     /// <summary>Whitespace for use inside a regex character class. .NET \s lacks U+001C to U+001F.</summary>
     public const string Ws = @"\s\x1c-\x1f";

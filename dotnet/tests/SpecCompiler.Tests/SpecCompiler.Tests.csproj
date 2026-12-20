@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <ProjectReference Include="../../src/SpecCompiler/SpecCompiler.csproj" />
+    <ProjectReference Include="../../src/SpecCompiler.Cli/SpecCompiler.Cli.csproj" />
   </ItemGroup>
 
 </Project>

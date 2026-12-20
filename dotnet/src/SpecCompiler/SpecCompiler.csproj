@@ -1,19 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The compiler as a library. The assembly cannot be called SpecCompiler.dll: Windows ignores case in
+       file names, and the command line already produces speccompiler.dll. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>speccompiler</AssemblyName>
+    <AssemblyName>AISpecCompiler</AssemblyName>
     <RootNamespace>SpecCompiler</RootNamespace>
-    <PlatformTarget>x64</PlatformTarget>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
 
-  <!-- dotnet publish -c Release -r win-x64 : one self-contained speccompiler.exe -->
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <DebugType>embedded</DebugType>
+  <!-- dotnet pack -c Release -o dist -->
+  <PropertyGroup>
+    <PackageId>AISpecCompiler</PackageId>
+    <!-- no paths of the build machine in the package -->
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+    <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
+    <Version>0.1.0</Version>
+    <Authors>Hassan Shaddad</Authors>
+    <Description>Compile a BRD and user stories (YAML, in English or Arabic) into a compact, checked specification for AI coding agents, in memory. Deterministic, no language model. Finds conflicts and gaps in business rules with the Z3 SMT solver.</Description>
+    <PackageTags>spec-driven-development;ai-agents;requirements;brd;user-stories;ears;gherkin;z3;arabic</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/hasanShaddad/AI-spec-compiler</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/hasanShaddad/AI-spec-compiler</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,8 +32,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The schema in spec/ is the contract; the executable carries a copy of it. -->
+    <!-- The schema in spec/ is the contract; the assembly carries a copy of it. -->
     <EmbeddedResource Include="../../../spec/ir.schema.json" LogicalName="ir.schema.json" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="/" />
+    <None Include="../../../NOTICE" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="speccompiler" />
+    <InternalsVisibleTo Include="SpecCompiler.Tests" />
   </ItemGroup>
 
 </Project>

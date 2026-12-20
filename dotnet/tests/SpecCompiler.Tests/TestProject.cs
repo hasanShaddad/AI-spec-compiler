@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace SpecCompiler.Tests;
 
 /// <summary>A temporary copy of one example, without its outputs. Deleted at the end of the test.</summary>
-public sealed class TestProject : IDisposable
+internal sealed class TestProject : IDisposable
 {
     public const string En = "leave-request", Ar = "leave-request-ar", Brd = "leave-management-brd";
     public const string Story014 = "stories/STORY-014.yaml";
@@ -52,7 +52,7 @@ public sealed class TestProject : IDisposable
     public void Dispose() => _temp.Delete(recursive: true);
 }
 
-public static class ResultExtensions
+internal static class ResultExtensions
 {
     public static List<string> Codes(this BuildResult result) => [.. result.Diagnostics.Select(d => d.Str("code"))];
 

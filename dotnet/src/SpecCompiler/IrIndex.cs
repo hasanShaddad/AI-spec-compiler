@@ -1,7 +1,7 @@
 namespace SpecCompiler;
 
 /// <summary>Lookups over the IR, and walks over its predicates and effects.</summary>
-public sealed class IrIndex
+internal sealed class IrIndex
 {
     private readonly Dictionary<string, Map> _entityByName;
 

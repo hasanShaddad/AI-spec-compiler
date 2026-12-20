@@ -1,10 +1,10 @@
 namespace SpecCompiler;
 
 /// <summary>A rule condition reads an attribute that 'Given' does not set. The message is its path.</summary>
-public sealed class MissingInputException(string path) : Exception(path);
+internal sealed class MissingInputException(string path) : Exception(path);
 
 /// <summary>Runs the rules on the concrete values of one acceptance item.</summary>
-public sealed class AcceptanceRun
+internal sealed class AcceptanceRun
 {
     private string? _actor;
 

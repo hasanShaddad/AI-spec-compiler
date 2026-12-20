@@ -4,7 +4,7 @@ using System.Numerics;
 namespace SpecCompiler;
 
 /// <summary>Lowers parsed sentences to IR nodes with IDs and provenance (compiler-logic.md, section 7).</summary>
-public static class StoryCompiler
+internal static class StoryCompiler
 {
     /// <summary>One story file to the IR fragment {story, rules, questions, diagnostics}.</summary>
     public static Map CompileStory(Model model, string fileName, Map raw)

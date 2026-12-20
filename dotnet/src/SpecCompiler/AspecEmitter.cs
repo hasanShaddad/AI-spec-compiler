@@ -1,7 +1,7 @@
 namespace SpecCompiler;
 
 /// <summary>Agent-language emitter (languages.md, section 2). Pure function of the IR.</summary>
-public sealed class AspecEmitter
+internal sealed class AspecEmitter
 {
     private readonly Map _ir;
     private readonly Dictionary<string, string> _entity;

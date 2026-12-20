@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/SpecCompiler/SpecCompiler.csproj" />
+    <Project Path="src/SpecCompiler.Cli/SpecCompiler.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SpecCompiler.Tests/SpecCompiler.Tests.csproj" />

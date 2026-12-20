@@ -29,7 +29,7 @@ flowchart TD
 | Parse | One grammar for all languages; sentences become decision tables, predicates and acceptance cases | `parser.py` | `SentenceParser.cs`, `StoryCompiler.cs` |
 | Validate | Schema, references, types, coverage, rules, flows, permissions, contracts, acceptance | `validate.py` | `Validator.cs` and the files beside it |
 | Emit | Templates over the IR | `emit_aspec.py` | `AspecEmitter.cs` |
-| Build | Merkle tree, cache, manifest, trace report | `build.py` | `MerkleTree.cs`, `Builder.cs` |
+| Build | Merkle tree, cache, manifest, trace report | `build.py` | `MerkleTree.cs`, `Compilation.cs`, `Builder.cs` |
 
 The algorithms are in [`spec/compiler-logic.md`](../spec/compiler-logic.md). That file, [`spec/languages.md`](../spec/languages.md) and [`spec/ir.schema.json`](../spec/ir.schema.json) are the contract; the two implementations follow it.
 

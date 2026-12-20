@@ -9,7 +9,7 @@ namespace SpecCompiler;
 /// JSON in the exact form of the reference. System.Text.Json reads; writing is done here
 /// because hashes depend on every byte (raw non-ASCII, key order, number format).
 /// </summary>
-public static class Json
+internal static class Json
 {
     /// <summary>Sorted keys, no spaces. This is the form that gets hashed.</summary>
     public static string Canonical(object? v) => Write(v, ",", ":", sort: true, indent: false);

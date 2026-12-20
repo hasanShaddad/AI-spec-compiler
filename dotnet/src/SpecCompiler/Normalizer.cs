@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace SpecCompiler;
 
 /// <summary>Text normalization and hashing, shared by the Merkle tree and the parser (compiler-logic.md, section 2).</summary>
-public static partial class Normalizer
+internal static partial class Normalizer
 {
     [GeneratedRegex("[\\u064B-\\u0652\\u0670\\u0640]")]   // harakat, dagger alef, tatweel
     private static partial Regex Diacritics();
@@ -73,7 +73,7 @@ public static partial class Normalizer
 }
 
 /// <summary>Reading and writing files: UTF-8 without BOM, LF line endings on every platform.</summary>
-public static class SourceText
+internal static class SourceText
 {
     public static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 

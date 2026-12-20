@@ -1,7 +1,7 @@
 namespace SpecCompiler;
 
 /// <summary>Merkle tree over the sources (compiler-logic.md, sections 3 to 6).</summary>
-public sealed class MerkleTree
+internal sealed class MerkleTree
 {
     private static readonly string[] Groups = ["requires", "rules", "ensures", "acceptance"];
 

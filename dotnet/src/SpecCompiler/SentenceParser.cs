@@ -1,22 +1,22 @@
 namespace SpecCompiler;
 
 /// <summary>A sentence could not be compiled. Code is the diagnostic it becomes.</summary>
-public abstract class SentenceException(string code, string message) : Exception(message)
+internal abstract class SentenceException(string code, string message) : Exception(message)
 {
     public string Code { get; } = code;
 }
 
 /// <summary>The grammar does not cover the sentence: it is free text and becomes a blocking open question.</summary>
-public sealed class ParseException(string message) : SentenceException("E-FREE-TEXT", message);
+internal sealed class ParseException(string message) : SentenceException("E-FREE-TEXT", message);
 
 /// <summary>The sentence is well-formed but refers to an unknown or ambiguous name.</summary>
-public sealed class ResolveException(string code, string message) : SentenceException(code, message);
+internal sealed class ResolveException(string code, string message) : SentenceException(code, message);
 
 /// <summary>
 /// Deterministic sentence parser (compiler-logic.md, section 7). One grammar over
 /// canonical tokens serves English, Arabic and mixed sentences.
 /// </summary>
-public sealed class SentenceParser(Model model, IEnumerable<string> entities)
+internal sealed class SentenceParser(Model model, IEnumerable<string> entities)
 {
     private static readonly Dictionary<string, string> Comparisons = new()
     {

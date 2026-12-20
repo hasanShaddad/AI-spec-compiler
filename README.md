@@ -108,7 +108,7 @@ python -m speccompiler build ../examples/leave-request
 
 ```powershell
 cd dotnet
-dotnet publish src/SpecCompiler -c Release -r win-x64 -o dist
+dotnet publish src/SpecCompiler.Cli -c Release -r win-x64 -o dist
 dist/speccompiler.exe build ../examples/leave-request
 ```
 
@@ -122,6 +122,14 @@ The result is in `examples/leave-request/out/`:
 | `ir.json` | The typed intermediate representation |
 | `manifest.json` | Hashes of every source and output |
 | `diagnostics.json` | Errors and warnings |
+
+**As a .NET library**, inside your own application, text in and text out:
+
+```csharp
+SpecResult result = Compiler.Compile(new SpecSources { Model = modelYaml, Brd = brdYaml, Stories = stories });
+```
+
+The package is not on nuget.org yet. [Build it and add it from a folder](dotnet/README.md#use-as-a-library).
 
 Next: [write your first project](docs/getting-started.md).
 
@@ -191,7 +199,7 @@ Claude Code finds both in `.claude/skills/` when you open this repository. For a
 
 ## Status and limits
 
-**Works today:** parsing in English, Arabic and mixed sentences; every check in the diagnostics reference; `.aspec` output; traceability; incremental builds; a Python and a .NET implementation that produce the same files.
+**Works today:** parsing in English, Arabic and mixed sentences; every check in the diagnostics reference; `.aspec` output; traceability; incremental builds; a Python and a .NET implementation that produce the same files; a .NET library for use inside an application.
 
 **Not there yet:**
 
@@ -199,7 +207,7 @@ Claude Code finds both in `.claude/skills/` when you open this repository. For a
 - Generated development plans and test cases. Both are specified, not built.
 - Rules about time, totals over many records, and arithmetic beyond add and subtract.
 - Arabic word forms beyond the aliases you declare. Diagnostics are in English only.
-- The .NET executable is built and tested on Windows x64 only.
+- The .NET executable and library are built and tested on Windows x64 only.
 
 **What a clean build does not mean:** the compiler shows that a specification is consistent with itself. It cannot tell whether the requirements are what the business wants. A person still reviews them.
 

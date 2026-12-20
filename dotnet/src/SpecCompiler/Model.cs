@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 namespace SpecCompiler;
 
 /// <summary>The shared model contradicts itself. Reported as E-MODEL.</summary>
-public sealed class ModelException(string message) : Exception(message);
+internal sealed class ModelException(string message) : Exception(message);
 
 /// <summary>The shared model (model.yaml): actors, entities, flows, terms, and Arabic aliases.</summary>
-public sealed partial class Model
+internal sealed partial class Model
 {
     private readonly OrderedDictionary<string, string> _aliases = [];
     private readonly List<(Regex Pattern, string Canonical)> _patterns;
