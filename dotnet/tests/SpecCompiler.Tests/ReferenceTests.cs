@@ -276,6 +276,33 @@ public sealed class ReferenceTests
     }
 
     [Theory]
+    [InlineData(TestProject.En)]
+    [InlineData(Ar)]
+    public void A_rule_written_twice_is_an_error_not_a_lost_rule(string example)
+    {
+        using var p = new TestProject(example);
+        string text = p.Read(TestProject.Story014);
+        int from = text.IndexOf("  RULE-031:", StringComparison.Ordinal), to = text.IndexOf("ensures:", StringComparison.Ordinal);
+        p.EditStory("ensures:", text[from..to] + "ensures:");
+        int[] lines = [.. p.Read(TestProject.Story014).Split('\n').Index().Where(l => l.Item == "  RULE-031:").Select(l => l.Index + 1)];
+        var e = Assert.Throws<SourceException>(() => p.Build());
+        Assert.Equal($"stories/STORY-014.yaml: line {lines[1]}: key 'RULE-031' is repeated, first used on line {lines[0]}", e.Message);
+        Assert.False(Directory.Exists(p.PathOf("out")));
+    }
+
+    [Theory]
+    [InlineData("a: 1\nb: 2\na: 3\n")]
+    [InlineData("x: {a: 1, 'a': 2}\n")]
+    [InlineData("x: &x {p: 1}\ny: {<<: *x, <<: *x}\n")]
+    public void Repeated_yaml_keys_are_refused(string yaml) =>
+        Assert.Contains("is repeated", Assert.Throws<SourceException>(() => YamlLoader.Load(yaml)).Message);
+
+    [Fact]
+    public void Overriding_a_merged_key_is_allowed() => Assert.Equal(
+        """{"a": {"p": 1, "q": 2}, "b": {"p": 1, "q": 3}, "c": {"p": 4, "q": 3}}""",
+        Json.Inline(YamlLoader.Load("a: &a {p: 1, q: 2}\nb: &b {<<: *a, q: 3}\nc: {<<: *b, p: 4}\n")));
+
+    [Theory]
     [InlineData("id: REQ-002", "id: REQ-001", "REQ-001")]
     [InlineData("id: SEC-02", "id: SEC-01", "SEC-01")]
     public void Repeated_id_in_the_brd(string old, string replacement, string node)

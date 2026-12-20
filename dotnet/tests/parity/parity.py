@@ -108,6 +108,8 @@ CASES = [
     ("permission without event", EN, [(MODEL, "can: [LeaveRequest.submit]", "can: [LeaveRequest.submit, LeaveRequest.fly]")]),
     ("duplicate ids", EN, [(MODEL, "id: ACT-002", "id: ACT-001")]),
     ("duplicate story id", BRD, [(S15, "id: STORY-015", "id: STORY-014"), (S17, "id: STORY-017", "id: STORY-014")]),
+    ("repeated rule in one story", EN, [(S14, "ensures:", "  RULE-031:\n    - When the Employee submits a LeaveRequest, then the system shall set status to Approved.\nensures:")]),
+    ("repeated key in the model", AR, [(MODEL, "constants:", "actors: []\nconstants:")]),
     ("duplicate requirement and section", BRD, [("brd.yaml", "id: REQ-002", "id: REQ-001"), ("brd.yaml", "id: SEC-02", "id: SEC-01")]),
     ("uncovered requirement", BRD, [(S17, "covers: [REQ-006, REQ-007, REQ-008]", "covers: [REQ-006, REQ-008]")]),
     ("unknown requirement", BRD, [(S16, "covers: [REQ-005, REQ-008]", "covers: [REQ-005, REQ-099]")]),
@@ -177,7 +179,7 @@ def prepare(folder, example, edits):
 
 def run_python(project, *args):
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):   # YAML libraries word errors differently
         try:
             code = python_main([args[0], str(project), *args[1:]])
         except Exception as exc:                                  # the reference crashed: exit code 1

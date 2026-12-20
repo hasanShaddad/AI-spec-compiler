@@ -38,7 +38,7 @@ The same function feeds the parser, so a cosmetic edit changes neither the hash 
 
 ## 3. Merkle tree
 
-Units are identified by ID, so two units with one ID would silently become one. Before the tree is built, the IDs of the stories, the BRD sections and the requirements are checked. Each repeated ID is an `E-DUP-ID` that names where it is used, and the build stops there: no other diagnostic is reported and no file is written, also when a previous manifest exists. Repeated IDs inside the model, and rules that share an ID across stories, are found by validation pass 2.
+Units are identified by ID, so two units with one ID would silently become one. Before the tree is built, the IDs of the stories, the BRD sections and the requirements are checked. Each repeated ID is an `E-DUP-ID` that names where it is used, and the build stops there: no other diagnostic is reported and no file is written, also when a previous manifest exists. A key written twice in one YAML mapping, such as a rule ID in one story, has the same effect; the loader refuses it and names the file, the key and both lines. Overriding a key that comes from a merge (`<<`) is allowed. Repeated IDs inside the model, and rules that share an ID across stories, are found by validation pass 2.
 
 Leaves are the smallest units a person edits independently.
 
@@ -214,7 +214,7 @@ compile(model_text, brd_text?, { file_name: story_text }, previous_manifest?) ->
 
 - `files` maps the relative path of each output to its text, byte for byte what the command line writes. It is empty when there is an error.
 - All files are returned on every call, also when nothing changed. The previous manifest is used only to find stale stories (section 8.1).
-- A source that cannot be read (invalid YAML, a missing key, nesting deeper than 100 levels) is the diagnostic `E-SOURCE`. The command line prints the same message without a code.
+- A source that cannot be read (invalid YAML, a missing or repeated key, nesting deeper than 100 levels) is the diagnostic `E-SOURCE`. The command line prints the same message without a code.
 - The result does not depend on the culture, the folder or the thread of the caller.
 
 ## 13. Not covered yet

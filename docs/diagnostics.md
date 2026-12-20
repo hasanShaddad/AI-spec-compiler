@@ -15,7 +15,7 @@ Checks run in stages. Later stages need a sound specification, so fixing one err
 
 | Code | Meaning | Fix |
 | --- | --- | --- |
-| `E-SOURCE` | A source file is not valid YAML or lacks a required key. Library only: the command line prints the message without a code | Correct the file and line the message names |
+| `E-SOURCE` | A source file is not valid YAML, lacks a required key or repeats a key. Library only: the command line prints the message without a code | Correct the file and line the message names |
 | `E-FREE-TEXT` | The sentence matches no pattern | Rewrite it with the patterns in the [language specification](../spec/languages.md) |
 | `E-MODEL` | `model.yaml` cannot be used as written | Correct the part the message names |
 | `E-REF` | An actor, entity, attribute, event, rule, requirement or section does not exist | Fix the spelling, or declare the name |

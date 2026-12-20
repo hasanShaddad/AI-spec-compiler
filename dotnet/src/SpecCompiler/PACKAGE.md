@@ -214,7 +214,7 @@ The codes you will meet most:
 
 | Code | Meaning | Usual fix |
 | --- | --- | --- |
-| `E-SOURCE` | A file is not valid YAML or lacks a key | Correct the file and line in the message |
+| `E-SOURCE` | A file is not valid YAML, lacks a key or repeats one | Correct the file and line in the message |
 | `E-FREE-TEXT` | A sentence matches no pattern | Rewrite it with the patterns below |
 | `E-REF` | A name does not exist | Fix the spelling, or declare it in the model |
 | `E-DUP-ID` | Two nodes have the same ID | Give one of them a new ID |

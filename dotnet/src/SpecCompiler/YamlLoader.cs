@@ -105,30 +105,37 @@ internal static partial class YamlLoader
         private void Fill(Map map)
         {
             var own = new List<(string Key, object? Value)>();
+            var firstLine = new Dictionary<string, long>();   // of each own key
             object? merge = null;
-            bool hasMerge = false;
+            long mergeLine = 0;
             while (!parser.TryConsume<MappingEnd>(out _))
             {
                 long line = parser.Current!.Start.Line;
                 if (parser.Accept<Scalar>(out var s) && s.Style == ScalarStyle.Plain && s.Tag.IsEmpty && s.Value == "<<")
                 {
+                    if (mergeLine > 0) throw Repeated("<<", line, mergeLine);
                     parser.MoveNext();
                     merge = Node();
-                    hasMerge = true;
+                    mergeLine = line;
                     continue;
                 }
                 object? key = Node();
                 if (key is not string name)
                     throw new SourceException($"line {line}: YAML reads this key as {Describe(key)}, not as text; put the key in quotes");
+                if (!firstLine.TryAdd(name, line)) throw Repeated(name, line, firstLine[name]);
                 own.Add((name, Node()));
             }
             // Merged keys come first; the mapping's own keys override them.
-            if (hasMerge)
+            if (mergeLine > 0)
                 foreach (object? source in merge is List<object?> several ? several.AsEnumerable().Reverse() : [merge])
                     foreach (var (k, v) in source as Map ?? throw new SourceException("'<<' must refer to a mapping"))
                         map[k] = v;
             foreach (var (k, v) in own) map[k] = v;
         }
+
+        /// <summary>Keeping one of the two would drop a part of the source without a word.</summary>
+        private static SourceException Repeated(string key, long line, long first) =>
+            new($"line {line}: key '{key}' is repeated, first used on line {first}");
 
         private static string Describe(object? key) => key switch
         {

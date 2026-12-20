@@ -2,13 +2,12 @@
 import json
 from pathlib import Path
 
-import yaml
-
 from . import COMPILER_VERSION, GRAMMAR_VERSION, IR_VERSION
 from .emit_aspec import Emitter, short
 from .model import Model, ModelError
 from .normalize import H, canonical_json, normalize_tree
 from .parser import compile_flows, compile_story
+from .source import load_yaml
 from .validate import validate
 
 VERSIONS = {"compiler_version": COMPILER_VERSION, "ir_schema_version": IR_VERSION, "grammar_version": GRAMMAR_VERSION}
@@ -137,13 +136,13 @@ def build(project_dir, out_dir=None, force=False):
     cache_dir = project_dir / ".speccache"
     stats = {"stories": 0, "parsed": 0, "cache_hits": 0, "emitted": 0, "unchanged": 0, "changed_nodes": []}
 
-    model_raw = yaml.safe_load((project_dir / "model.yaml").read_text(encoding="utf-8"))
-    loaded = [(f.name, yaml.safe_load(f.read_text(encoding="utf-8")))
+    model_raw = load_yaml(project_dir / "model.yaml", "model.yaml")
+    loaded = [(f.name, load_yaml(f, f"stories/{f.name}"))
               for f in sorted((project_dir / "stories").glob("*.yaml"))]
     stories = {raw["id"]: (fname, raw) for fname, raw in loaded}
     stats["stories"] = len(stories)
     brd_path = project_dir / "brd.yaml"
-    brd = yaml.safe_load(brd_path.read_text(encoding="utf-8")) if brd_path.exists() else None
+    brd = load_yaml(brd_path, "brd.yaml") if brd_path.exists() else None
     if duplicates := duplicate_ids(loaded, brd):
         return {"status": "failed", "diagnostics": duplicates, "stats": stats, "manifest": None}
     tree = merkle(model_raw, stories, brd)

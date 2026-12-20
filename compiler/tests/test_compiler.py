@@ -6,10 +6,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from speccompiler.__main__ import main
 from speccompiler.build import build
 from speccompiler.model import Model
 from speccompiler.normalize import normalize
 from speccompiler.parser import ParseError, SentenceParser
+from speccompiler.source import SourceError, load_yaml
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 EN, AR = EXAMPLES / "leave-request", EXAMPLES / "leave-request-ar"
@@ -273,6 +275,33 @@ def test_two_stories_with_one_id_are_an_error_not_a_lost_story(project):
     assert [(d["code"], d["node_id"], d["source_span"]) for d in res["diagnostics"]] == [
         ("E-DUP-ID", "STORY-014", "stories/STORY-099.yaml")]
     assert "stories/STORY-014.yaml" in res["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("src", [EN, AR])
+def test_a_rule_written_twice_is_an_error_not_a_lost_rule(project, src, capsys):
+    p = project(src)
+    text = story_path(p).read_text(encoding="utf-8")
+    rules = text[text.index("  RULE-031:"):text.index("ensures:")]
+    edit(p, "ensures:", rules + "ensures:")
+    lines = [i for i, ln in enumerate(story_path(p).read_text(encoding="utf-8").split("\n"), 1) if ln == "  RULE-031:"]
+    assert main(["build", str(p)]) == 1
+    assert capsys.readouterr().err.strip() == (
+        f"speccompiler: error: stories/STORY-014.yaml: line {lines[1]}: "
+        f"key 'RULE-031' is repeated, first used on line {lines[0]}")
+    assert not (p / "out").exists()
+
+
+@pytest.mark.parametrize("text", ["a: 1\nb: 2\na: 3\n", "x: {a: 1, 'a': 2}\n", "x: &x {p: 1}\ny: {<<: *x, <<: *x}\n"])
+def test_repeated_yaml_keys_are_refused(tmp_path, text):
+    (tmp_path / "f.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(SourceError, match="is repeated"):
+        load_yaml(tmp_path / "f.yaml", "f.yaml")
+
+
+def test_overriding_a_merged_key_is_allowed(tmp_path):
+    text = "a: &a {p: 1, q: 2}\nb: &b {<<: *a, q: 3}\nc: {<<: *b, p: 4}\n"
+    (tmp_path / "f.yaml").write_text(text, encoding="utf-8")
+    assert load_yaml(tmp_path / "f.yaml", "f.yaml") == {"a": {"p": 1, "q": 2}, "b": {"p": 1, "q": 3}, "c": {"p": 4, "q": 3}}
 
 
 @pytest.mark.parametrize("old, new, node", [

@@ -91,6 +91,14 @@ public class LibraryTests
     }
 
     [Fact]
+    public void A_repeated_key_is_a_diagnostic_with_its_place()
+    {
+        var d = Assert.Single(Compiler.Compile(With(Example(TestProject.En), story: t => t + "\nid: STORY-015\n")).Diagnostics);
+        Assert.Equal("E-SOURCE", d.Code);
+        Assert.Matches("^stories/STORY-014.yaml: line [0-9]+: key 'id' is repeated, first used on line [0-9]+$", d.Message);
+    }
+
+    [Fact]
     public void Deep_nesting_does_not_end_the_process()
     {
         var result = Compiler.Compile(With(Example(TestProject.En), model: new string('[', 100_000)));

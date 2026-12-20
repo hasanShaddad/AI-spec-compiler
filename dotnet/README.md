@@ -47,7 +47,7 @@ python tests/parity/parity.py dist/speccompiler.exe 300
 | File | Role | Python counterpart |
 | --- | --- | --- |
 | `Normalizer.cs`, `Json.cs`, `PyText.cs`, `Values.cs` | Normalization, hashing, canonical JSON, number and text forms | `normalize.py`, `json` |
-| `YamlLoader.cs` | YAML 1.1 typing over the events of YamlDotNet | PyYAML |
+| `YamlLoader.cs` | YAML 1.1 typing over the events of YamlDotNet; repeated keys refused | `source.py`, PyYAML |
 | `Lexicon.cs` | Phrase tables and tokens | `lexicon.py` |
 | `Model.cs` | Shared model and aliases | `model.py` |
 | `SentenceParser.cs`, `StoryCompiler.cs` | Grammar; lowering to IR | `parser.py` |
@@ -66,7 +66,7 @@ The compiler, IR and grammar versions equal those of Python, so each compiler ac
 
 1. A solver timeout in the cross-rule and bounds checks gives `W-UNKNOWN`. The reference says nothing there.
 2. Files are always written with LF. The reference writes CRLF on Windows. Hashes are equal, because they are taken over the text.
-3. YAML that misleads stops with a message that names the line, for example a key named `on` or a bare date. The reference stops with a traceback.
+3. A missing key, and YAML that misleads, such as a key named `on` or a bare date, stop with a message that names the place. The reference stops with a traceback. Invalid YAML gives a message in both, worded by the YAML library.
 4. Tabs inside plain YAML text are accepted as spaces. The reference rejects them.
 5. YAML nested more than 100 levels deep is an error, because a stack overflow would end the host application.
 
