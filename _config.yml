@@ -1,0 +1,11 @@
+title: "AI Spec Compiler"
+description: >-
+  Turn a BRD and user stories into a compact, checked specification for AI
+  coding agents. Deterministic, no language model, English and Arabic, with
+  conflict and gap detection by the Z3 SMT solver.
+author: Hassan Shaddad
+lang: en
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap

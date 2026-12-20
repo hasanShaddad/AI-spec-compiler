@@ -1,0 +1,325 @@
+{
+  "irVersion": "1.0",
+  "project": {
+    "id": "hr-portal",
+    "name": "HR portal",
+    "sourceRoot": "sha256:dfd7808d7ae8eb2a902750296b005dd77ab1f5862ce1b65c4a0762cd2bcb0eac"
+  },
+  "terms": [
+    {
+      "id": "TERM-001",
+      "name": "leave balance",
+      "definition": "Days of annual leave an employee may still request in the current year.",
+      "provenance": {
+        "source": "model.yaml#terms/TERM-001",
+        "kind": "stated"
+      },
+      "aliases": [
+        "رصيد الإجازات"
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "ACT-001",
+      "name": "Employee",
+      "permissions": [
+        "LeaveRequest.submit"
+      ],
+      "provenance": {
+        "source": "model.yaml#actors/Employee",
+        "kind": "stated"
+      }
+    },
+    {
+      "id": "ACT-002",
+      "name": "Manager",
+      "permissions": [
+        "LeaveRequest.approve",
+        "LeaveRequest.reject"
+      ],
+      "provenance": {
+        "source": "model.yaml#actors/Manager",
+        "kind": "stated"
+      }
+    }
+  ],
+  "entities": [
+    {
+      "id": "ENT-001",
+      "name": "LeaveRequest",
+      "attributes": [
+        {
+          "name": "requested_days",
+          "type": "int",
+          "required": true,
+          "min": 1
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "required": true,
+          "values": [
+            "Draft",
+            "Pending",
+            "Approved",
+            "Rejected"
+          ]
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "provenance": {
+        "source": "model.yaml#entities/LeaveRequest",
+        "kind": "stated"
+      }
+    },
+    {
+      "id": "ENT-002",
+      "name": "LeaveBalance",
+      "attributes": [
+        {
+          "name": "balance",
+          "type": "int",
+          "required": true,
+          "min": 0
+        }
+      ],
+      "provenance": {
+        "source": "model.yaml#entities/LeaveBalance",
+        "kind": "stated"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "RULE-031",
+      "entity": "ENT-001",
+      "inputs": [
+        "LeaveBalance.balance",
+        "LeaveRequest.requested_days"
+      ],
+      "rows": [
+        {
+          "when": {
+            "left": "LeaveRequest.requested_days",
+            "op": "<=",
+            "right": {
+              "ref": "LeaveBalance.balance"
+            }
+          },
+          "then": [
+            {
+              "set": "LeaveRequest.status",
+              "value": "Pending"
+            },
+            {
+              "notify": "ACT-002"
+            }
+          ],
+          "provenance": {
+            "source": "stories/STORY-014.yaml#rules/RULE-031[0]",
+            "kind": "stated"
+          }
+        },
+        {
+          "when": {
+            "left": "LeaveRequest.requested_days",
+            "op": ">",
+            "right": {
+              "ref": "LeaveBalance.balance"
+            }
+          },
+          "then": [
+            {
+              "set": "LeaveRequest.status",
+              "value": "Rejected"
+            },
+            {
+              "set": "LeaveRequest.reason",
+              "value": "INSUFFICIENT_BALANCE"
+            }
+          ],
+          "provenance": {
+            "source": "stories/STORY-014.yaml#rules/RULE-031[1]",
+            "kind": "stated"
+          }
+        }
+      ],
+      "provenance": {
+        "source": "stories/STORY-014.yaml#rules/RULE-031",
+        "kind": "stated"
+      },
+      "trigger": {
+        "event": "LeaveRequest.submit",
+        "actor": "ACT-001"
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "FLOW-001",
+      "entity": "ENT-001",
+      "stateAttribute": "status",
+      "states": [
+        "Draft",
+        "Pending",
+        "Approved",
+        "Rejected"
+      ],
+      "initial": "Draft",
+      "terminal": [
+        "Approved",
+        "Rejected"
+      ],
+      "transitions": [
+        {
+          "from": "Draft",
+          "to": "Pending",
+          "event": "submit",
+          "actor": "ACT-001",
+          "guard": {
+            "left": "LeaveRequest.requested_days",
+            "op": "<=",
+            "right": {
+              "ref": "LeaveBalance.balance"
+            }
+          }
+        },
+        {
+          "from": "Draft",
+          "to": "Rejected",
+          "event": "submit",
+          "actor": "ACT-001",
+          "guard": {
+            "left": "LeaveRequest.requested_days",
+            "op": ">",
+            "right": {
+              "ref": "LeaveBalance.balance"
+            }
+          }
+        },
+        {
+          "from": "Pending",
+          "to": "Approved",
+          "event": "approve",
+          "actor": "ACT-002"
+        },
+        {
+          "from": "Pending",
+          "to": "Rejected",
+          "event": "reject",
+          "actor": "ACT-002"
+        }
+      ],
+      "provenance": {
+        "source": "model.yaml#flows/FLOW-001",
+        "kind": "stated"
+      }
+    }
+  ],
+  "stories": [
+    {
+      "id": "STORY-014",
+      "title": "تقديم طلب إجازة",
+      "actor": "ACT-001",
+      "goal": "طلب إجازة دون الرجوع إلى الموارد البشرية",
+      "uses": {
+        "entities": [
+          "ENT-001",
+          "ENT-002"
+        ],
+        "rules": [
+          "RULE-031"
+        ],
+        "flows": [
+          "FLOW-001"
+        ]
+      },
+      "requires": [
+        {
+          "actorIs": "ACT-001"
+        },
+        {
+          "left": "LeaveRequest.status",
+          "op": "==",
+          "right": "Draft"
+        }
+      ],
+      "ensures": [
+        {
+          "left": "LeaveRequest.status",
+          "op": "in",
+          "right": [
+            "Pending",
+            "Rejected"
+          ]
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-014-1",
+          "given": [
+            {
+              "path": "LeaveBalance.balance",
+              "value": 5
+            },
+            {
+              "path": "LeaveRequest.requested_days",
+              "value": 3
+            }
+          ],
+          "when": "LeaveRequest.submit",
+          "then": [
+            {
+              "left": "LeaveRequest.status",
+              "op": "==",
+              "right": "Pending"
+            },
+            {
+              "notified": "ACT-002"
+            }
+          ]
+        },
+        {
+          "id": "AC-014-2",
+          "given": [
+            {
+              "path": "LeaveBalance.balance",
+              "value": 2
+            },
+            {
+              "path": "LeaveRequest.requested_days",
+              "value": 3
+            }
+          ],
+          "when": "LeaveRequest.submit",
+          "then": [
+            {
+              "left": "LeaveRequest.status",
+              "op": "==",
+              "right": "Rejected"
+            },
+            {
+              "left": "LeaveRequest.reason",
+              "op": "==",
+              "right": "INSUFFICIENT_BALANCE"
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "source": "stories/STORY-014.yaml",
+        "kind": "stated"
+      },
+      "nonGoals": [
+        "approval logic",
+        "payroll impact"
+      ]
+    }
+  ],
+  "openQuestions": []
+}

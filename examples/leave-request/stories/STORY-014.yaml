@@ -1,0 +1,21 @@
+# Human story: the source. Written and approved by people.
+id: STORY-014
+title: Submit leave request
+actor: Employee
+goal: Request leave without contacting HR
+uses: [LeaveRequest, LeaveBalance]
+requires:
+  - The actor is Employee.
+  - status is Draft.
+rules:
+  RULE-031:
+    - When the Employee submits a LeaveRequest, if requested_days is at most balance, then the system shall set status to Pending and notify Manager.
+    - When the Employee submits a LeaveRequest, if requested_days is greater than balance, then the system shall set status to Rejected and set reason to INSUFFICIENT_BALANCE.
+ensures:
+  - status is one of Pending, Rejected.
+acceptance:
+  - Given balance is 5 and requested_days is 3, When the Employee submits a LeaveRequest, Then status is Pending and Manager is notified.
+  - Given balance is 2 and requested_days is 3, When the Employee submits a LeaveRequest, Then status is Rejected and reason is INSUFFICIENT_BALANCE.
+non_goals:
+  - approval logic
+  - payroll impact

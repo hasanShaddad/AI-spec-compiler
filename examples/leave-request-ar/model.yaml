@@ -1,0 +1,75 @@
+# Shared model: everything stories refer to. Names are English identifiers.
+# The optional "ar" lists give Arabic names an author may use instead.
+project:
+  id: hr-portal
+  name: HR portal
+
+terms:
+  - id: TERM-001
+    name: leave balance
+    definition: Days of annual leave an employee may still request in the current year.
+    ar: [رصيد الإجازات]
+
+actors:
+  - id: ACT-001
+    name: Employee
+    ar: [الموظف]
+    can: [LeaveRequest.submit]
+  - id: ACT-002
+    name: Manager
+    ar: [المدير]
+    can: [LeaveRequest.approve, LeaveRequest.reject]
+
+entities:
+  - id: ENT-001
+    name: LeaveRequest
+    ar: [طلب الإجازة, طلب إجازة]
+    attributes:
+      - name: requested_days
+        type: int
+        required: true
+        min: 1
+        ar: [عدد الأيام المطلوبة]
+      - name: status
+        type: enum
+        required: true
+        values: [Draft, Pending, Approved, Rejected]
+        ar: [الحالة]
+        values_ar:
+          Draft: [مسودة]
+          Pending: [قيد الانتظار]
+          Approved: [معتمد]
+          Rejected: [مرفوض]
+      - name: reason
+        type: string
+        ar: [السبب]
+  - id: ENT-002
+    name: LeaveBalance
+    ar: [رصيد الموظف]
+    attributes:
+      - name: balance
+        type: int
+        required: true
+        min: 0
+        ar: [الرصيد]
+
+constants:
+  INSUFFICIENT_BALANCE:
+    ar: [الرصيد غير كاف]
+
+flows:
+  - id: FLOW-001
+    entity: LeaveRequest
+    state: status
+    states: [Draft, Pending, Approved, Rejected]
+    initial: Draft
+    terminal: [Approved, Rejected]
+    events:
+      submit: {ar: [تقديم]}
+      approve: {ar: [اعتماد]}
+      reject: {ar: [رفض]}
+    transitions:
+      - {from: Draft, to: Pending, event: submit, actor: Employee, if: requested_days is at most balance}
+      - {from: Draft, to: Rejected, event: submit, actor: Employee, if: requested_days is greater than balance}
+      - {from: Pending, to: Approved, event: approve, actor: Manager}
+      - {from: Pending, to: Rejected, event: reject, actor: Manager}

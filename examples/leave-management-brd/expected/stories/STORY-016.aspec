@@ -1,0 +1,11 @@
+aspec 1.0 story 1ffa71c49bfd88d3 needs 98f7bfd6e2b0260d
+
+rule R33 on LeaveRequest when reject[Manager]
+  always -> status=Rejected; reason=MANAGER_REJECTED; notify Employee
+
+story S16 "رفض طلب إجازة" as Manager
+  uses LeaveRequest, R33
+  covers REQ-005, REQ-008
+  requires actor=Manager; status=Pending
+  ensures status=Rejected
+  accept AC1: status=Pending; reject => status=Rejected; reason=MANAGER_REJECTED; notified Employee

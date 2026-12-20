@@ -1,0 +1,13 @@
+aspec 1.0 story f3aee2b197e75176 needs 98f7bfd6e2b0260d
+
+rule R34 on LeaveRequest when cancel[Employee]
+  status=Pending -> status=Cancelled
+  status=Approved -> status=Cancelled; LeaveBalance.balance+=requested_days; notify Manager
+
+story S17 "إلغاء طلب إجازة" as Employee
+  uses LeaveRequest, LeaveBalance, R34
+  covers REQ-006, REQ-007, REQ-008
+  requires actor=Employee; status in (Pending,Approved)
+  ensures status=Cancelled
+  accept AC1: status=Pending, LeaveBalance.balance=2, requested_days=3; cancel => status=Cancelled; LeaveBalance.balance=2
+  accept AC2: status=Approved, LeaveBalance.balance=2, requested_days=3; cancel => status=Cancelled; LeaveBalance.balance=5; notified Manager

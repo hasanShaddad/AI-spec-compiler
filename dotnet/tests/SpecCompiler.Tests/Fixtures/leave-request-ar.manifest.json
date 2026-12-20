@@ -1,0 +1,52 @@
+{
+  "compiler_version": "0.1.0",
+  "ir_schema_version": "1.0",
+  "grammar_version": "0.1",
+  "source_root": "sha256:dfd7808d7ae8eb2a902750296b005dd77ab1f5862ce1b65c4a0762cd2bcb0eac",
+  "ir_root": "sha256:6254b21732e330627da81164e82295feeaafb15fc6f1a5b175d91ed8480fef2e",
+  "tree": {
+    "units": {
+      "ACT-001": "sha256:38eb7a877ed9d9b51ceb231a66de77200e3bd1e0355f57cd88986d0f58f0d97d",
+      "ACT-002": "sha256:0ae41fb782590fd0d1cfa552bc7de1687f34637126b1d2e1b65571d78eaefafd",
+      "ENT-001": "sha256:65be9e9d30781283e6c7271aa87f698e2dda31d360af513d7d12552a242272f6",
+      "ENT-002": "sha256:a2d130a4598c03b616f731a3e7f7756d31634932d99335190f551e64a53e1547",
+      "FLOW-001": "sha256:1739d475b7eada03a36b49b66845442c28522ce078447b0933a73d4c8b2c91fa",
+      "TERM-001": "sha256:3772ea29360d43ba7089cb600200af47492852f44f051342610fc0f2763c035c",
+      "STORY-014": "sha256:b992aedb0ff19d20580a58bea8f56f4e4b20d412603961115bf46c62c7fac9c6"
+    },
+    "leaves": {
+      "STORY-014#meta": "sha256:40b2edfd6806238340312dd76c19be2063cd1054a43ee2047ebb457c9ac11ffa",
+      "STORY-014#requires[0]": "sha256:46f425b86fa6ca7003d7f487dc4666a0dfac75acfad440635f685365c7df7d03",
+      "STORY-014#requires[1]": "sha256:36e4a66f0e1babe110e5bff0ef4ea9f1cedb601bb3586df91e1b40b789b1f3f4",
+      "STORY-014#rules/RULE-031[0]": "sha256:e51b6bbba76feb4590e44baf1a64667121563b5327b5d09655f579cd32b7738d",
+      "STORY-014#rules/RULE-031[1]": "sha256:fe594df71560cdd961a38fa6a40ff22aed4dbe3f8c1c8eac5987fc9649da9b9d",
+      "STORY-014#ensures[0]": "sha256:4db763204aa48fe312e88ee4496ded4d1a1109de4006034b4b061470c7d5413a",
+      "STORY-014#acceptance[0]": "sha256:0df403f7ae7836ed1b176d03f44ac8dd03e0fba4925ce838268be4dbbd625901",
+      "STORY-014#acceptance[1]": "sha256:11777f5634dbc34d38822026201eaed4d286cbed1c1cc7e553001851e920e85f"
+    }
+  },
+  "ir_hash": {
+    "prefix": "983842f71d6b2eed",
+    "STORY-014": "ed285de6534db8ec"
+  },
+  "short_ids": {
+    "S14": "STORY-014",
+    "R31": "RULE-031",
+    "F1": "FLOW-001"
+  },
+  "outputs": [
+    {
+      "path": "prefix.aspec",
+      "kind": "aspec",
+      "built_from": "prefix",
+      "hash": "sha256:3e7ffd7fb973a7cac79fa0f41199ec8bb8f35a79e7be955faaf68afbc105e483"
+    },
+    {
+      "path": "stories/STORY-014.aspec",
+      "kind": "aspec",
+      "built_from": "STORY-014",
+      "hash": "sha256:ed285de6534db8ec434960928aa278f084dde340fd1edac4fdd9c6a9b8208972"
+    }
+  ],
+  "stale": {}
+}

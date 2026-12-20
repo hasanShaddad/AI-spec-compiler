@@ -1,0 +1,17 @@
+aspec 1.0 prefix 983842f71d6b2eed
+
+entity LeaveRequest
+  requested_days: int! >=1
+  status: enum(Draft,Pending,Approved,Rejected)!
+  reason: string
+entity LeaveBalance
+  balance: int! >=0
+
+actor Employee can LeaveRequest.submit
+actor Manager can LeaveRequest.approve, LeaveRequest.reject
+
+flow LeaveRequest.status from Draft end Approved,Rejected
+  Draft -submit[Employee]-> Pending if requested_days <= LeaveBalance.balance
+  Draft -submit[Employee]-> Rejected if requested_days > LeaveBalance.balance
+  Pending -approve[Manager]-> Approved
+  Pending -reject[Manager]-> Rejected

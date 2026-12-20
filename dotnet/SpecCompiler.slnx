@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SpecCompiler/SpecCompiler.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SpecCompiler.Tests/SpecCompiler.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,99 @@
+# وثيقة متطلبات الأعمال (BRD) بصيغة منظمة.
+# نص كل قسم وكل متطلب يبقى كما كتبه صاحب العمل، ولا يحلله الـ compiler.
+# الـ stories هي التي تُكتب باللغة المقيدة، وكل story تذكر المتطلبات التي تغطيها.
+id: BRD-001
+title: نظام إدارة الإجازات
+version: "1.0"
+
+sections:
+  - id: SEC-01
+    title: الغرض
+    text: |
+      تهدف هذه الوثيقة إلى تحديد متطلبات نظام إلكتروني لإدارة طلبات الإجازات السنوية للموظفين،
+      بما يغني عن المعاملات الورقية ويضمن الالتزام برصيد الإجازات المعتمد.
+  - id: SEC-02
+    title: النطاق
+    text: |
+      يغطي النظام دورة حياة طلب الإجازة السنوية من التقديم حتى الاعتماد أو الرفض أو الإلغاء،
+      مع تحديث رصيد الموظف وإشعار الأطراف المعنية.
+  - id: SEC-03
+    title: المتطلبات الوظيفية
+    text: المتطلبات من REQ-001 إلى REQ-009.
+  - id: SEC-04
+    title: المتطلبات غير الوظيفية
+    text: المتطلبات REQ-020 و REQ-021.
+  - id: SEC-05
+    title: القيود
+    text: المتطلبات REQ-030 و REQ-031.
+
+requirements:
+  - id: REQ-001
+    section: SEC-03
+    type: functional
+    priority: must
+    text: يستطيع الموظف تقديم طلب إجازة يحدد فيه عدد الأيام المطلوبة.
+  - id: REQ-002
+    section: SEC-03
+    type: business_rule
+    priority: must
+    text: لا يُقبل طلب الإجازة إذا تجاوز عدد الأيام المطلوبة رصيد الموظف، ويُرفض آلياً مع بيان السبب.
+  - id: REQ-003
+    section: SEC-03
+    type: functional
+    priority: must
+    text: يستطيع المدير اعتماد طلب الإجازة المقدم.
+  - id: REQ-004
+    section: SEC-03
+    type: business_rule
+    priority: must
+    text: عند اعتماد الطلب تُخصم الأيام المطلوبة من رصيد الموظف.
+  - id: REQ-005
+    section: SEC-03
+    type: functional
+    priority: must
+    text: يستطيع المدير رفض طلب الإجازة مع تسجيل سبب الرفض.
+  - id: REQ-006
+    section: SEC-03
+    type: functional
+    priority: should
+    text: يستطيع الموظف إلغاء طلبه ما دام قيد الانتظار أو معتمداً.
+  - id: REQ-007
+    section: SEC-03
+    type: business_rule
+    priority: should
+    text: عند إلغاء طلب معتمد تُعاد الأيام المخصومة إلى رصيد الموظف.
+  - id: REQ-008
+    section: SEC-03
+    type: functional
+    priority: must
+    text: يُشعر النظام الطرف الآخر عند تقديم الطلب أو اعتماده أو رفضه أو إلغائه بعد الاعتماد.
+  - id: REQ-009
+    section: SEC-03
+    type: functional
+    priority: could
+    status: deferred
+    text: يستطيع المدير تفويض مدير بديل لاعتماد الطلبات أثناء غيابه.
+  - id: REQ-020
+    section: SEC-04
+    type: nfr
+    priority: must
+    text: يستجيب النظام لتقديم الطلب خلال ثانيتين على الأكثر.
+    measure: {metric: response_time, op: "<=", value: 2, unit: s, applies_to: LeaveRequest.submit}
+  - id: REQ-021
+    section: SEC-04
+    type: nfr
+    priority: should
+    text: لا تقل نسبة توفر النظام عن 99.5% شهرياً.
+    measure: {metric: availability, op: ">=", value: 99.5, unit: percent_per_month}
+  - id: REQ-030
+    section: SEC-05
+    type: constraint
+    text: تدعم الواجهة اللغة العربية واتجاه الكتابة من اليمين إلى اليسار.
+  - id: REQ-031
+    section: SEC-05
+    type: constraint
+    text: يُسجَّل كل تغيير في حالة الطلب مع اسم المنفذ ووقت التنفيذ.
+
+out_of_scope:
+  - احتساب الرواتب وأثر الإجازات عليها
+  - أنواع الإجازات غير السنوية

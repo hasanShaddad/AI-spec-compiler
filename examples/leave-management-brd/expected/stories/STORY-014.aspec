@@ -1,0 +1,14 @@
+aspec 1.0 story f10d5c851c3480b4 needs 98f7bfd6e2b0260d
+
+rule R31 on LeaveRequest when submit[Employee]
+  requested_days <= LeaveBalance.balance -> status=Pending; notify Manager
+  requested_days > LeaveBalance.balance -> status=Rejected; reason=INSUFFICIENT_BALANCE
+
+story S14 "تقديم طلب إجازة" as Employee
+  uses LeaveRequest, LeaveBalance, R31
+  covers REQ-001, REQ-002, REQ-008
+  requires actor=Employee; status=Draft
+  ensures status in (Pending,Rejected)
+  accept AC1: LeaveBalance.balance=5, requested_days=3; submit => status=Pending; notified Manager
+  accept AC2: LeaveBalance.balance=2, requested_days=3; submit => status=Rejected; reason=INSUFFICIENT_BALANCE
+  out اعتماد الطلب

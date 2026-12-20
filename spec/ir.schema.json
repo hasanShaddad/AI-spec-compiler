@@ -1,0 +1,1049 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hasanShaddad/spec-compiler-whitepaper/spec/ir.schema.json",
+  "title": "Specification compiler IR",
+  "description": "Typed intermediate representation, version 1.0. The only input of the analysis passes and emitters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "irVersion",
+    "project",
+    "terms",
+    "actors",
+    "entities",
+    "rules",
+    "flows",
+    "stories",
+    "openQuestions"
+  ],
+  "properties": {
+    "irVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceRoot": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/term"
+      }
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actor"
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flow"
+      }
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/story"
+      }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/openQuestion"
+      }
+    },
+    "brd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "sections"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^BRD-[0-9]{3,}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "hash"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/sectionId"
+              },
+              "title": {
+                "type": "string"
+              },
+              "hash": {
+                "$ref": "#/$defs/hash"
+              }
+            }
+          }
+        },
+        "outOfScope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "path": {
+      "description": "Entity.attribute, or a bare input name.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?$"
+    },
+    "action": {
+      "description": "Entity.event, for example LeaveRequest.submit.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*$"
+    },
+    "termId": {
+      "type": "string",
+      "pattern": "^TERM-[0-9]{3,}$"
+    },
+    "actorId": {
+      "type": "string",
+      "pattern": "^ACT-[0-9]{3,}$"
+    },
+    "entityId": {
+      "type": "string",
+      "pattern": "^ENT-[0-9]{3,}$"
+    },
+    "ruleId": {
+      "type": "string",
+      "pattern": "^RULE-[0-9]{3,}$"
+    },
+    "flowId": {
+      "type": "string",
+      "pattern": "^FLOW-[0-9]{3,}$"
+    },
+    "storyId": {
+      "type": "string",
+      "pattern": "^STORY-[0-9]{3,}$"
+    },
+    "acceptanceId": {
+      "type": "string",
+      "pattern": "^AC-[0-9]{3,}-[0-9]+$"
+    },
+    "questionId": {
+      "type": "string",
+      "pattern": "^Q-[0-9]{3,}$"
+    },
+    "anyId": {
+      "type": "string",
+      "pattern": "^(TERM|ACT|ENT|RULE|FLOW|STORY|REQ|Q)-[0-9]{3,}$"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "kind"
+      ],
+      "properties": {
+        "source": {
+          "description": "Source span, for example STORY-014#rules[1].",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "stated",
+            "inferred"
+          ]
+        },
+        "confirmedBy": {
+          "description": "Required before an inferred node may pass the build.",
+          "type": "string"
+        }
+      }
+    },
+    "literal": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ]
+    },
+    "operand": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/literal"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "#/$defs/path"
+            }
+          }
+        }
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "left",
+        "op"
+      ],
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/path"
+        },
+        "op": {
+          "enum": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "in",
+            "exists"
+          ]
+        },
+        "right": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/operand"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/literal"
+              },
+              "minItems": 1
+            }
+          ]
+        }
+      }
+    },
+    "predicate": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/comparison"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/predicate"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/predicate"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "not"
+          ],
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/predicate"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actorIs"
+          ],
+          "properties": {
+            "actorIs": {
+              "$ref": "#/$defs/actorId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notified"
+          ],
+          "properties": {
+            "notified": {
+              "$ref": "#/$defs/actorId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "always"
+          ],
+          "properties": {
+            "always": {
+              "const": true
+            }
+          },
+          "description": "A row with no condition."
+        }
+      ]
+    },
+    "effect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "set",
+            "value"
+          ],
+          "properties": {
+            "set": {
+              "$ref": "#/$defs/path"
+            },
+            "value": {
+              "$ref": "#/$defs/operand"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notify"
+          ],
+          "properties": {
+            "notify": {
+              "$ref": "#/$defs/actorId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "create"
+          ],
+          "properties": {
+            "create": {
+              "$ref": "#/$defs/entityId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "increase",
+            "by"
+          ],
+          "properties": {
+            "increase": {
+              "$ref": "#/$defs/path"
+            },
+            "by": {
+              "$ref": "#/$defs/operand"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "decrease",
+            "by"
+          ],
+          "properties": {
+            "decrease": {
+              "$ref": "#/$defs/path"
+            },
+            "by": {
+              "$ref": "#/$defs/operand"
+            }
+          }
+        }
+      ]
+    },
+    "term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "definition",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/termId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "permissions",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/actorId"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "attribute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "required"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "type": {
+          "enum": [
+            "string",
+            "int",
+            "decimal",
+            "bool",
+            "date",
+            "datetime",
+            "enum",
+            "ref"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "values": {
+          "description": "For type enum.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "target": {
+          "description": "For type ref.",
+          "$ref": "#/$defs/entityId"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "values"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ref"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          }
+        }
+      ]
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "attributes",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/entityId"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/attribute"
+          },
+          "minItems": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "rule": {
+      "description": "A decision table. Rows are checked for overlap and for uncovered inputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "entity",
+        "inputs",
+        "rows",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ruleId"
+        },
+        "entity": {
+          "$ref": "#/$defs/entityId"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "uniqueItems": true
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "when",
+              "then"
+            ],
+            "properties": {
+              "when": {
+                "$ref": "#/$defs/predicate"
+              },
+              "then": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/effect"
+                },
+                "minItems": 1
+              },
+              "provenance": {
+                "$ref": "#/$defs/provenance"
+              }
+            }
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "trigger": {
+          "description": "The event that fires the table, and who may cause it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ],
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/action"
+            },
+            "actor": {
+              "$ref": "#/$defs/actorId"
+            }
+          }
+        }
+      }
+    },
+    "flow": {
+      "description": "A state machine over one enum attribute of one entity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "entity",
+        "stateAttribute",
+        "states",
+        "initial",
+        "terminal",
+        "transitions",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/flowId"
+        },
+        "entity": {
+          "$ref": "#/$defs/entityId"
+        },
+        "stateAttribute": {
+          "$ref": "#/$defs/name"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "initial": {
+          "type": "string"
+        },
+        "terminal": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to",
+              "event"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9_]*$"
+              },
+              "actor": {
+                "$ref": "#/$defs/actorId"
+              },
+              "guard": {
+                "$ref": "#/$defs/predicate"
+              }
+            }
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "given",
+        "when",
+        "then"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/acceptanceId"
+        },
+        "given": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "value"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/path"
+              },
+              "value": {
+                "$ref": "#/$defs/literal"
+              }
+            }
+          }
+        },
+        "when": {
+          "$ref": "#/$defs/action"
+        },
+        "then": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/predicate"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "actor",
+        "goal",
+        "uses",
+        "requires",
+        "ensures",
+        "acceptance",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/storyId"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId"
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entities",
+            "rules",
+            "flows"
+          ],
+          "properties": {
+            "entities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/entityId"
+              },
+              "uniqueItems": true
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ruleId"
+              },
+              "uniqueItems": true
+            },
+            "flows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/flowId"
+              },
+              "uniqueItems": true
+            },
+            "terms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/termId"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/predicate"
+          }
+        },
+        "ensures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/predicate"
+          },
+          "minItems": 1
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/acceptance"
+          },
+          "minItems": 1
+        },
+        "nonGoals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "covers": {
+          "description": "Requirements this story implements.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/requirementId"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "openQuestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "about",
+        "blocking",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/questionId"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "about": {
+          "$ref": "#/$defs/anyId"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "requirementId": {
+      "type": "string",
+      "pattern": "^REQ-[0-9]{3,}$"
+    },
+    "sectionId": {
+      "type": "string",
+      "pattern": "^SEC-[0-9]{2,}$"
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "text",
+        "status",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/requirementId"
+        },
+        "section": {
+          "$ref": "#/$defs/sectionId"
+        },
+        "type": {
+          "enum": [
+            "functional",
+            "business_rule",
+            "data",
+            "nfr",
+            "constraint"
+          ]
+        },
+        "text": {
+          "description": "The requirement as the business wrote it. Kept for people; never parsed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "priority": {
+          "enum": [
+            "must",
+            "should",
+            "could"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "deferred"
+          ]
+        },
+        "measure": {
+          "description": "Required for type nfr: what is measured and the limit.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metric",
+            "op",
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "metric": {
+              "$ref": "#/$defs/name"
+            },
+            "op": {
+              "enum": [
+                "<",
+                "<=",
+                ">",
+                ">=",
+                "=="
+              ]
+            },
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "applies_to": {
+              "type": "string"
+            }
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    }
+  }
+}

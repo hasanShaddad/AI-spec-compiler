@@ -1,0 +1,7 @@
+out/
+.speccache/
+__pycache__/
+.pytest_cache/
+bin/
+obj/
+dist/

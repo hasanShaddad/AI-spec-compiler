@@ -1,0 +1,28 @@
+aspec 1.0 prefix 98f7bfd6e2b0260d
+
+entity LeaveRequest
+  requested_days: int! >=1
+  status: enum(Draft,Pending,Approved,Rejected,Cancelled)!
+  reason: string
+entity LeaveBalance
+  balance: int! >=0
+
+actor Employee can LeaveRequest.cancel, LeaveRequest.submit
+actor Manager can LeaveRequest.approve, LeaveRequest.reject
+
+flow LeaveRequest.status from Draft end Approved,Rejected,Cancelled
+  Draft -submit[Employee]-> Pending if requested_days <= LeaveBalance.balance
+  Draft -submit[Employee]-> Rejected if requested_days > LeaveBalance.balance
+  Pending -approve[Manager]-> Approved if requested_days <= LeaveBalance.balance
+  Pending -approve[Manager]-> Rejected if requested_days > LeaveBalance.balance
+  Pending -reject[Manager]-> Rejected
+  Pending -cancel[Employee]-> Cancelled
+  Approved -cancel[Employee]-> Cancelled
+
+nfr REQ-020 response_time <= 2 s on LeaveRequest.submit
+nfr REQ-021 availability >= 99.5 percent_per_month
+constraint REQ-030 "تدعم الواجهة اللغة العربية واتجاه الكتابة من اليمين إلى اليسار."
+constraint REQ-031 "يُسجَّل كل تغيير في حالة الطلب مع اسم المنفذ ووقت التنفيذ."
+out "احتساب الرواتب وأثر الإجازات عليها"
+out "أنواع الإجازات غير السنوية"
+out REQ-009 "يستطيع المدير تفويض مدير بديل لاعتماد الطلبات أثناء غيابه."

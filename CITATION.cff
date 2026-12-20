@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use or refer to this project, please cite the white paper below."
+title: "AI Spec Compiler"
+type: software
+abstract: >-
+  A deterministic compiler that turns a business requirements document (BRD)
+  and user stories, written in English or Arabic, into a compact, checked
+  specification for AI coding agents. It combines a controlled source language
+  (EARS), a typed intermediate representation with contracts, static analysis
+  with an SMT solver, and incremental compilation on a Merkle tree.
+authors:
+  - family-names: Shaddad
+    given-names: Hassan
+version: 0.1.0
+date-released: 2026-12-20
+url: "https://github.com/hasanShaddad/AI-spec-compiler"
+repository-code: "https://github.com/hasanShaddad/AI-spec-compiler"
+license: Apache-2.0
+keywords:
+  - spec-driven development
+  - AI coding agents
+  - requirements engineering
+  - business requirements document
+  - user stories
+  - EARS
+  - intermediate representation
+  - SMT solver
+  - Merkle tree
+  - incremental compilation
+  - Arabic
+preferred-citation:
+  type: report
+  title: "Business-to-agent specification compiler: white paper"
+  authors:
+    - family-names: Shaddad
+      given-names: Hassan
+  year: 2026
+  month: 12
+  url: "https://github.com/hasanShaddad/AI-spec-compiler-whitepaper"
