@@ -67,7 +67,7 @@ internal sealed class ProjectSources
 
     private Map? Read(SourceInput source, Shape shape)
     {
-        void Problem(string message, string place) => Diagnostics.Add(Feedback.Diagnostic("E-SOURCE", source.Name, message, place));
+        void Problem(string message, string place, string code = "E-SOURCE") => Diagnostics.Add(Feedback.Diagnostic(code, source.Name, message, place));
 
         Map raw;
         try
@@ -82,8 +82,9 @@ internal sealed class ProjectSources
             return null;
         }
         Raw[source.Name] = raw;
-        var problems = shape.Check(raw, source.Name);
+        var (problems, unknown) = shape.Check(raw, source.Name);
         foreach (var (place, message) in problems) Problem(message, place);
+        foreach (var (place, message) in unknown) Problem(message, place, "W-UNKNOWN-KEY");
         bool usable = problems.Count == 0 || (shape == Shape.Brd && problems.All(p => p.Message == "missing key 'id'"));
         return usable ? raw : null;
     }

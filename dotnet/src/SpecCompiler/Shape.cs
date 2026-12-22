@@ -2,6 +2,7 @@ namespace SpecCompiler;
 
 /// <summary>
 /// What each file must look like before anything can be read from it. The same tables as in the reference (source.py).
+/// Every key the compiler or the specification knows is here (compiler-logic.md, section 1.2). Any other is reported.
 /// </summary>
 internal abstract record Shape
 {
@@ -18,24 +19,31 @@ internal abstract record Shape
         ("project!", new Keys(("id!", Value), ("name!", Value))),
         ("actors", new Units(new(("id!", Value), ("name!", Value), ("ar", List), ("can", List)))),
         ("entities", new Units(new(("id!", Value), ("name!", Value), ("ar", List), ("attributes!", new Units(new(
-            ("name!", Value), ("type!", Value), ("ar", List), ("values", List), ("values_ar", Lists))))))),
+            ("name!", Value), ("type!", Value), ("required", Value), ("min", Value), ("max", Value), ("pattern", Value), ("values", List),
+            ("target", Value), ("ar", List), ("values_ar", Lists))))))),
         ("flows", new Units(new(("id!", Value), ("entity!", Value), ("state!", Value), ("states!", List), ("initial!", Value), ("terminal!", List),
-            ("events", new Named(new(("ar", List)))), ("transitions!", new Units(new(("from!", Value), ("to!", Value), ("event!", Value))))))),
+            ("events", new Named(new(("ar", List)))), ("transitions!", new Units(new(
+                ("from!", Value), ("to!", Value), ("event!", Value), ("actor", Value), ("if", Value))))))),
         ("terms", new Units(new(("id!", Value), ("name!", Value), ("definition!", Value), ("ar", List)))),
         ("constants", new Named(new(("ar", List)))));
 
     public static readonly Shape Story = new Keys(
+        ("id", Value), ("title", Value), ("actor", Value), ("goal", Value),   // reported elsewhere when missing
         ("covers", List), ("uses", List), ("requires", List), ("rules", Lists), ("ensures", List), ("acceptance", List), ("non_goals", List));
 
     public static readonly Shape Brd = new Keys(
-        ("id!", Value), ("sections", new Units(new Keys(("id!", Value)))), ("requirements", new Units(new Keys(("id!", Value)))), ("out_of_scope", List));
+        ("id!", Value), ("title", Value), ("version", Value),
+        ("sections", new Units(new(("id!", Value), ("title", Value), ("text", Value)))),
+        ("requirements", new Units(new(("id!", Value), ("type", Value), ("text", Value), ("section", Value), ("priority", Value), ("status", Value),
+            ("measure", Value)))),                                             // its keys are checked by the schema
+        ("out_of_scope", List));
 
-    /// <summary>One entry for each required key that is missing and each value of the wrong kind.</summary>
-    public List<(string Place, string Message)> Check(Map raw, string place)
+    /// <summary>Problems: required keys that are missing and values of the wrong kind. Unknown: keys that are not in the tables.</summary>
+    public (List<(string Place, string Message)> Problems, List<(string Place, string Message)> Unknown) Check(Map raw, string place)
     {
-        var problems = new List<(string, string)>();
+        List<(string, string)> problems = [], unknown = [];
         Visit(raw, this, "", place);
-        return problems;
+        return (problems, unknown);
 
         T? Expect<T>(object? value, string what, string name, string path) where T : class
         {
@@ -59,12 +67,16 @@ internal abstract record Shape
                         if (SpecCompiler.Value.Truthy(v)) Visit(v, n.Item, k, $"{path}/{k}");
                     break;
                 case Keys keys when Expect<Map>(value, "mapping", name, path) is { } map:
+                    char separator = path == place ? '#' : '/';
+                    string[] known = [.. keys.Of.Select(k => k.Key.TrimEnd('!'))];
+                    unknown.AddRange(map.Keys.Where(k => !known.Contains(k)).Select(k =>
+                        ($"{path}{separator}{k}", $"unknown key '{k}': its content is not read. Known keys here: {string.Join(", ", known)}")));
                     foreach (var (k, sub) in keys.Of)
                     {
                         bool required = k.EndsWith('!');
                         string key = k.TrimEnd('!');
                         if (required && !map.ContainsKey(key)) problems.Add((path, $"missing key '{key}'"));
-                        else if (required || SpecCompiler.Value.Truthy(map.Get(key))) Visit(map[key], sub, key, $"{path}{(path == place ? '#' : '/')}{key}");
+                        else if (required || SpecCompiler.Value.Truthy(map.Get(key))) Visit(map[key], sub, key, $"{path}{separator}{key}");
                     }
                     break;
             }

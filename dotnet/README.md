@@ -52,7 +52,7 @@ python tests/parity/parity.py dist/speccompiler.exe 300
 | --- | --- | --- |
 | `Normalizer.cs`, `Json.cs`, `PyText.cs`, `Values.cs` | Normalization, hashing, canonical JSON, number and text forms | `normalize.py`, `json` |
 | `YamlLoader.cs` | YAML 1.1 typing over the events of YamlDotNet; repeated keys and exhausting input refused | `source.py`, PyYAML |
-| `Shape.cs` | Required keys and kinds of each source file | `source.py` |
+| `Shape.cs` | Required keys, known keys and kinds of each source file | `source.py` |
 | `Lexicon.cs` | Phrase tables and tokens | `lexicon.py` |
 | `Model.cs` | Shared model and aliases | `model.py` |
 | `SentenceParser.cs`, `StoryCompiler.cs` | Grammar; lowering to IR | `parser.py` |

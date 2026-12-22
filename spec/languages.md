@@ -37,6 +37,8 @@ A requirement record:
 | `status` | no | `active` (default) or `deferred` |
 | `measure` | for `nfr` | `{metric, op, value, unit, applies_to}`; `applies_to` is an `Entity.event` or an entity |
 
+A key that is not in these tables is reported as `W-UNKNOWN-KEY`, here and in the other source files. The [compiler logic](compiler-logic.md), section 1.2, lists the keys of all files.
+
 What the compiler enforces:
 
 - Every active `functional` and `business_rule` requirement is covered by at least one story (`E-REQ-UNCOVERED`).
@@ -64,7 +66,7 @@ A story is one YAML file. Keys and identifiers are fixed and in English. Sentenc
 | `acceptance` | yes | List of acceptance sentences (1.4) |
 | `non_goals` | no | List of free-text items |
 
-Entities, actors, flows, constants and glossary terms live in `model.yaml` and are shared by all stories.
+Entities, actors, flows, constants and glossary terms live in `model.yaml` and are shared by all stories. Its keys are listed in the [compiler logic](compiler-logic.md), section 1.2.
 
 ### 1.2 Rule sentences (EARS)
 

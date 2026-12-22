@@ -84,24 +84,32 @@ _Loader.add_constructor("tag:yaml.org,2002:timestamp", _Loader._date)
 # What each file must look like before anything can be read from it. "!" marks a required key.
 # Kinds: any value, "list", "lists" (name -> list), and nested keys for a mapping, [a list of mappings]
 # or {"*": a mapping of names to mappings, which may be empty}.
+# Every key the compiler or the specification knows is here (compiler-logic.md, section 1.2). Any other is reported.
 MODEL = {
     "project!": {"id!": "any", "name!": "any"},
     "actors": [{"id!": "any", "name!": "any", "ar": "list", "can": "list"}],
     "entities": [{"id!": "any", "name!": "any", "ar": "list", "attributes!": [
-        {"name!": "any", "type!": "any", "ar": "list", "values": "list", "values_ar": "lists"}]}],
+        {"name!": "any", "type!": "any", "required": "any", "min": "any", "max": "any", "pattern": "any", "values": "list",
+         "target": "any", "ar": "list", "values_ar": "lists"}]}],
     "flows": [{"id!": "any", "entity!": "any", "state!": "any", "states!": "list", "initial!": "any", "terminal!": "list",
-               "events": {"*": {"ar": "list"}}, "transitions!": [{"from!": "any", "to!": "any", "event!": "any"}]}],
+               "events": {"*": {"ar": "list"}}, "transitions!": [
+                   {"from!": "any", "to!": "any", "event!": "any", "actor": "any", "if": "any"}]}],
     "terms": [{"id!": "any", "name!": "any", "definition!": "any", "ar": "list"}],
     "constants": {"*": {"ar": "list"}},
 }
-STORY = {"covers": "list", "uses": "list", "requires": "list", "rules": "lists", "ensures": "list", "acceptance": "list",
+STORY = {"id": "any", "title": "any", "actor": "any", "goal": "any",   # reported elsewhere when missing
+         "covers": "list", "uses": "list", "requires": "list", "rules": "lists", "ensures": "list", "acceptance": "list",
          "non_goals": "list"}
-BRD = {"id!": "any", "sections": [{"id!": "any"}], "requirements": [{"id!": "any"}], "out_of_scope": "list"}
+BRD = {"id!": "any", "title": "any", "version": "any",
+       "sections": [{"id!": "any", "title": "any", "text": "any"}],
+       "requirements": [{"id!": "any", "type": "any", "text": "any", "section": "any", "priority": "any", "status": "any",
+                         "measure": "any"}],                           # its keys are checked by the schema
+       "out_of_scope": "list"}
 
 
 def check_shape(raw, shape, place):
-    """[(place, message)] for each required key that is missing and each value of the wrong kind."""
-    out = []
+    """Two lists of (place, message): required keys that are missing and values of the wrong kind; unknown keys."""
+    out, unknown = [], []
 
     def visit(value, kind, name, path):
         def expect(cls, what):
@@ -125,15 +133,18 @@ def check_shape(raw, shape, place):
                     if v:
                         visit(v, kind["*"], k, f"{path}/{k}")
         elif isinstance(kind, dict) and expect(dict, "mapping"):
+            sep, known = "#" if path == place else "/", [k.rstrip("!") for k in kind]
+            unknown.extend((f"{path}{sep}{k}", f"unknown key '{k}': its content is not read. Known keys here: {', '.join(known)}")
+                           for k in value if k not in known)
             for k, sub in kind.items():
-                key, sep = k.rstrip("!"), "#" if path == place else "/"
+                key = k.rstrip("!")
                 if k.endswith("!") and key not in value:
                     out.append((path, f"missing key '{key}'"))
                 elif k.endswith("!") or value.get(key):
                     visit(value[key], sub, key, f"{path}{sep}{key}")
 
     visit(raw, shape, "", place)
-    return out
+    return out, unknown
 
 
 def load_yaml(path):

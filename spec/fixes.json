@@ -1,5 +1,6 @@
 {
   "E-SOURCE": {"fix_by": "agent", "fix_hint": "Correct the YAML at the place the message names. Free text is not accepted: write the content as YAML in the controlled language. If a key is missing, add it; its content must come from the requirements. If a key is repeated, keep the content of both; do not drop one."},
+  "W-UNKNOWN-KEY": {"fix_by": "agent", "fix_hint": "Compare the key with the known keys in the message. If it is a misspelling, correct it and keep its content. If it is not, its content does not reach the specification: move what matters to a known key, and ask a person before you delete anything."},
   "E-NO-MODEL": {"fix_by": "agent", "fix_hint": "Send the project's model together with the story. If there is none yet, propose one and ask a person to approve it."},
   "E-MODEL": {"fix_by": "human", "fix_hint": "Decide what the name in the message stands for, then correct model.yaml."},
   "E-FREE-TEXT": {"fix_by": "agent", "fix_hint": "Rewrite the sentence in one of the patterns of the language without changing its meaning. If it can be read in more than one way, ask a person."},

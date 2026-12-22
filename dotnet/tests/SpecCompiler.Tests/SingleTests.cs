@@ -179,6 +179,51 @@ public sealed class SingleTests
         Assert.Contains("req REQ-001 functional \"An employee asks for leave.\"\nreq REQ-002 business_rule \"لا يُقبل الـ request بدون balance.\"\n", r.Text);
     }
 
+    [Theory]
+    [InlineData(En, "status is Draft.")]
+    [InlineData(Ar, "الحالة هي مسودة.")]
+    [InlineData(Ar, "الحالة is Draft.")]
+    public void An_unknown_key_of_one_story_is_reported_and_the_rest_is_compiled(string example, string sentence)
+    {
+        string story = Text(example, Story014), model = Text(example, "model.yaml");
+        var r = Compiler.CompileStory(story.Replace("ensures:", $"require:\n  - {sentence}\nensures:"), model);
+        var d = Assert.Single(r.Diagnostics);
+        Assert.Equal(("W-UNKNOWN-KEY", false, "story.yaml", "story.yaml#require", sentence, SpecFixBy.Agent), (d.Code, d.IsError, d.Node, d.Source, d.SourceText, d.FixBy));
+        Assert.Contains("'require'", d.Message);
+        Assert.Equal(Compiler.CompileStory(story, model).Text, r.Text);
+        Assert.Contains("W-UNKNOWN-KEY", r.Feedback);
+    }
+
+    [Theory]
+    [InlineData("An employee asks for leave.")]
+    [InlineData("يستطيع الموظف تقديم طلب إجازة.")]
+    [InlineData("لا يُقبل الـ request بدون balance.")]
+    public void An_unknown_key_of_one_brd_is_reported(string text)
+    {
+        var r = Compiler.CompileBrd($"id: BRD-002\ntitle: Leave\nrequirments:\n  - {{id: REQ-001, type: functional, text: {text}}}\n");
+        Assert.True(r.Success);
+        var d = Assert.Single(r.Diagnostics);
+        Assert.Equal(("W-UNKNOWN-KEY", "brd.yaml", "brd.yaml#requirments"), (d.Code, d.Node, d.Source));
+
+        r = Compiler.CompileBrd($"id: BRD-002\ntitle: Leave\nrequirements:\n  - {{id: REQ-001, type: functional, text: {text}, note: {text}}}\n");
+        d = Assert.Single(r.Diagnostics);
+        Assert.Equal(("brd.yaml#requirements[0]/note", text), (d.Source, d.SourceText));
+        Assert.Contains($"\"{text}\"", r.Text);
+    }
+
+    [Fact]
+    public void Unknown_keys_of_all_three_sources_name_the_real_files()
+    {
+        using var p = new TestProject(Brd);
+        p.Edit(Story015, "goal:", "gaol: x\ngoal:");
+        p.Edit("model.yaml", "terms:", "trems: x\nterms:");
+        p.Edit("brd.yaml", "id: BRD-001\n", "id: BRD-001\ntitel: x\n");
+        File.Move(p.PathOf("model.yaml"), p.PathOf("shared.yaml"));
+        var r = Compiler.CompileStoryFile(p.PathOf(Story015), p.PathOf("shared.yaml"), p.PathOf("brd.yaml"), p.PathOf("o"));
+        Assert.Equal(["shared.yaml shared.yaml#trems", "STORY-015.yaml STORY-015.yaml#gaol", "brd.yaml brd.yaml#titel"], r.Diagnostics.Select(d => $"{d.Node} {d.Source}"));
+        Assert.Equal(("STORY-015.aspec", "STORY-015.feedback.md"), (Path.GetFileName(r.OutputPath), Path.GetFileName(r.FeedbackPath)));
+    }
+
     // ---- files ---------------------------------------------------------
     [Fact]
     public void Files_get_the_name_of_their_source_and_sources_stay_as_they_are()

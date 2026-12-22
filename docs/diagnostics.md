@@ -25,6 +25,7 @@ Each build writes the same findings twice:
 | Code | Meaning | By | Fix |
 | --- | --- | --- | --- |
 | `E-SOURCE` | A source file cannot be read: free text instead of YAML, invalid YAML, a missing or repeated key, a value of the wrong kind, or a file over the [limits](../spec/compiler-logic.md) | agent | Correct the file and line the message names |
+| `W-UNKNOWN-KEY` | A source file has a key the compiler does not know, for example `requirments:` in `brd.yaml`. Its content is not read. The message lists the [known keys](../spec/compiler-logic.md#12-unknown-keys) of that place | agent | Correct the spelling and keep the content. A key of your own may stay: the warning returns on every build |
 | `E-NO-MODEL` | One story was compiled on its own, without the model | agent | Send the model with the story |
 | `E-FREE-TEXT` | The sentence matches no pattern | agent | Rewrite it with the patterns in the [language specification](../spec/languages.md) |
 | `E-MODEL` | `model.yaml` cannot be used as written | human | Correct the part the message names |

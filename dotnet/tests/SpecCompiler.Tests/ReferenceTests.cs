@@ -475,6 +475,95 @@ public sealed class ReferenceTests
         Assert.All(Feedback.Fixes.Keys, k => Assert.True(Feedback.Fixes.Obj(k).Str("fix_by") is "agent" or "human" && Feedback.Fixes.Obj(k).Str("fix_hint").Length > 0));
     }
 
+    // ---- unknown keys --------------------------------------------------
+    private const string StoryKeys = "id, title, actor, goal, covers, uses, requires, rules, ensures, acceptance, non_goals";
+
+    private static List<string> Unknown(BuildResult r) =>
+        [.. r.Diagnostics.Where(d => d.Str("code") == "W-UNKNOWN-KEY").Select(d => $"{d.Str("node_id")} {d.Str("source_span")}")];
+
+    [Theory]
+    [InlineData(En, "non_goals:\n", "require:\n  - status is Draft.\nnon_goals:\n", "require", "status is Draft.")]
+    [InlineData(Ar, "ensures:\n", "require:\n  - الحالة هي مسودة.\nensures:\n", "require", "الحالة هي مسودة.")]
+    [InlineData(Ar, "ensures:\n", "الشروط:\n  - الحالة is Draft.\nensures:\n", "الشروط", "الحالة is Draft.")]
+    public void Unknown_key_in_a_story_is_reported_with_its_content(string example, string old, string replacement, string key, string text)
+    {
+        using var p = new TestProject(example);
+        p.EditStory(old, replacement);
+        var res = p.Build();
+        Assert.Equal(BuildStatus.Built, res.Status);
+        var d = Assert.Single(res.Diagnostics);
+        Assert.Equal(("W-UNKNOWN-KEY", "warning", S14, $"{S14}#{key}"), (d.Str("code"), d.Str("severity"), d.Str("node_id"), d.Str("source_span")));
+        Assert.Equal($"unknown key '{key}': its content is not read. Known keys here: {StoryKeys}", d.Str("message"));
+        Assert.Equal((text, "agent"), (d.Str("source_text"), d.Str("fix_by")));
+        Assert.Contains($"  > {text}", p.Read("out/feedback.md"), StringComparison.Ordinal);
+        foreach (string file in (string[])["prefix.aspec", "stories/STORY-014.aspec"]) Assert.Equal(Expected(example, file), p.Output(file));
+    }
+
+    [Fact]
+    public void Misspelled_requires_is_reported()
+    {
+        using var p = new TestProject();
+        p.EditStory("requires:", "require:");
+        Assert.Equal([$"{S14} {S14}#require"], Unknown(p.Build()));
+    }
+
+    [Fact]
+    public void Misspelled_requirements_are_reported()
+    {
+        using var p = new TestProject(Brd);
+        p.Edit("brd.yaml", "requirements:", "requirments:");
+        Assert.Equal(["brd.yaml brd.yaml#requirments"], Unknown(p.Build()));
+    }
+
+    [Fact]
+    public void Unknown_keys_at_every_level_come_in_a_fixed_order()
+    {
+        using var p = new TestProject(Brd);
+        p.Edit("brd.yaml", "id: BRD-001\n", "zz: 1\nid: BRD-001\naa: 2\n");
+        p.Edit("brd.yaml", "  - id: REQ-002\n", "  - id: REQ-002\n    owner: HR\n");
+        p.Edit("brd.yaml", "  - id: SEC-01\n", "  - id: SEC-01\n    body: x\n");
+        p.Edit("model.yaml", "    can: [LeaveRequest.approve, LeaveRequest.reject]", "    cna: [LeaveRequest.approve, LeaveRequest.reject]");
+        p.Edit("model.yaml", "      reject: {", "      reject: {en: [x], ");
+        p.Edit("model.yaml", "constants:\n", "constants:\n  EXTRA: {note: x, ar: [سبب اخر]}\n");
+        Assert.Equal(["model.yaml model.yaml#actors[1]/cna", "model.yaml model.yaml#flows[0]/events/reject/en", "model.yaml model.yaml#constants/EXTRA/note",
+            "brd.yaml brd.yaml#zz", "brd.yaml brd.yaml#aa", "brd.yaml brd.yaml#sections[0]/body", "brd.yaml brd.yaml#requirements[1]/owner"], Unknown(p.Build()));
+    }
+
+    [Fact]
+    public void Unknown_key_beside_an_error_of_the_same_file()
+    {
+        using var p = new TestProject(Brd);
+        p.Edit("brd.yaml", "  - id: REQ-005\n", "  - di: REQ-005\n");
+        p.Edit("model.yaml", "    initial: Draft\n", "    intial: Draft\n");
+        Assert.Equal(["E-SOURCE model.yaml#flows[0]", "W-UNKNOWN-KEY model.yaml#flows[0]/intial", "E-SOURCE brd.yaml#requirements[4]", "W-UNKNOWN-KEY brd.yaml#requirements[4]/di"],
+            p.Build().Diagnostics.Where(d => d.Str("code") is "E-SOURCE" or "W-UNKNOWN-KEY").Select(d => $"{d.Str("code")} {d.Str("source_span")}"));
+    }
+
+    [Fact]
+    public void Unknown_key_in_a_measure_is_reported_once()
+    {
+        using var p = new TestProject(Brd);
+        p.Edit("brd.yaml", "metric: availability", "metric: availability, period: month");
+        Assert.Equal(["E-SCHEMA"], p.Build().Codes());
+    }
+
+    [Fact]
+    public void Unknown_key_is_reported_on_every_build()
+    {
+        using var p = new TestProject();
+        p.Build();
+        p.EditStory("goal:", "note: x\ngoal:");
+        for (int i = 0; i < 2; i++)
+        {
+            var res = p.Build();
+            Assert.Equal(BuildStatus.Built, res.Status);
+            Assert.Equal(["W-UNKNOWN-KEY"], res.Codes());
+        }
+        p.EditStory("note: x\n", "");
+        Assert.Empty(p.Build().Diagnostics);
+        Assert.False(File.Exists(p.PathOf("out/feedback.md")));
+    }
+
     // ---- limits of the loader ------------------------------------------
     public static TheoryData<string, string> Exhausting => new()
     {

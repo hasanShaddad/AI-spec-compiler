@@ -181,8 +181,9 @@ def build(project_dir, out_dir=None, force=False):
         except SourceError as exc:
             diags.append(diag("E-SOURCE", name, str(exc), name))
             return None
-        problems = check_shape(sources[name], shape, name)
+        problems, unknown = check_shape(sources[name], shape, name)
         diags.extend(diag("E-SOURCE", name, message, span) for span, message in problems)
+        diags.extend(diag("W-UNKNOWN-KEY", name, message, span, severity="warning") for span, message in unknown)
         only_ids = shape is BRD and all(message == "missing key 'id'" for _, message in problems)
         return sources[name] if not problems or only_ids else None
 

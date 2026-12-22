@@ -28,7 +28,7 @@ First read the project: its structure, conventions, how it handles configuration
 
 ## Facts about the package
 
-- `dotnet add package AISpecCompiler` (0.2.0 or later). It needs .NET 10 and Windows x64, with the Microsoft Visual C++ Redistributable 2015-2022 (x64). It does not run on Linux, in Linux containers or in a 32-bit process. If this project targets something else, stop and tell me.
+- `dotnet add package AISpecCompiler` (0.2.2 or later). It needs .NET 10 and Windows x64, with the Microsoft Visual C++ Redistributable 2015-2022 (x64). It does not run on Linux, in Linux containers or in a 32-bit process. If this project targets something else, stop and tell me.
 - Everything is static, synchronous, CPU-bound and safe to call from several threads. It makes no network call and needs no API key.
 - The API, namespace `SpecCompiler`:
 
@@ -60,7 +60,7 @@ First read the project: its structure, conventions, how it handles configuration
 4. **Never hand on a failed result as a specification.** If `Success` is false, no agent may start writing code. Return the feedback to the author.
 5. **Respect `FixBy`.** Problems with `Agent` may go back to an AI agent for correction. Problems with `Human` need a person's decision: show the question and the example, and wait. No code and no prompt in this project may ask a model to choose the answer.
 6. **Check the whole project as well.** Compiling one story does not find uncovered requirements or conflicts between stories. Add an entry point that compiles all stories together with `Compile` or `CompileFolder`, and use it before work starts on a set of stories. With `Compile`, store `Manifest` after a success and pass it to the next call, so that stories whose requirement changed are reported (`W-STALE-STORY`). That warning returns until somebody edits the story, or until a person has reviewed it and the code stores `Compiler.Acknowledge(manifest, storyId)`. Never acknowledge automatically.
-7. Show every warning also when `Success` is true. `W-NOT-CHECKED`, `W-UNKNOWN`, `W-STALE-STORY` and `W-UNKNOWN-KEY` are open points, not a pass. (`W-UNKNOWN-KEY` comes with versions after 0.2.1.)
+7. Show every warning also when `Success` is true. `W-NOT-CHECKED`, `W-UNKNOWN`, `W-STALE-STORY` and `W-UNKNOWN-KEY` are open points, not a pass. `W-UNKNOWN-KEY` means that a part of a source was not read, often because a key is misspelled.
 
 ## Azure DevOps stories
 

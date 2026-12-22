@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - family-names: Shaddad
     given-names: Hassan
-version: 0.1.0
-date-released: 2026-12-20
+version: 0.2.2
+date-released: 2026-12-22
 url: "https://github.com/hasanShaddad/AI-spec-compiler"
 repository-code: "https://github.com/hasanShaddad/AI-spec-compiler"
 license: Apache-2.0

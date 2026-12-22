@@ -346,6 +346,7 @@ The codes you will meet most:
 | `E-AC-CONTRA` | An acceptance example contradicts the rules | Decide which of the two is right |
 | `E-REQ-UNCOVERED` | No story covers a requirement | Add it to `covers`, or write the story |
 | `W-STALE-STORY` | A requirement changed after its story | Review the story |
+| `W-UNKNOWN-KEY` | A key the compiler does not know, such as `requirments:`. Its content is not read | Correct the spelling. The message lists the known keys |
 | `W-NOT-CHECKED` | A part was not checked | Correct the other errors, or supply the missing source |
 
 The full list is in the [diagnostics reference](https://github.com/hasanShaddad/AI-spec-compiler/blob/main/docs/diagnostics.md).
@@ -470,6 +471,8 @@ Every public member has XML documentation, so your editor shows it.
 **The counter-example differs between two machines.** The solver may return any case that fits. The code and the node stay the same. Do not compare counter-examples in tests.
 
 **A YAML key or value is read as something else.** The sources follow YAML 1.1: `on`, `yes` and `no` are booleans. Put them in quotes.
+
+**A part of a source is missing from the text, and there is no error.** Look for `W-UNKNOWN-KEY` in `Diagnostics`. A misspelled key is a warning and not an error, because a source may hold keys of your own. To be strict, treat this code as an error in your code.
 
 **`W-UNKNOWN`.** The solver ran out of time, so the check has no answer. Split the rule into simpler ones. Do not read it as a pass.
 

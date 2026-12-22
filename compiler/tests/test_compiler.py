@@ -13,7 +13,7 @@ from speccompiler.feedback import FIXES
 from speccompiler.model import Model
 from speccompiler.normalize import normalize
 from speccompiler.parser import ParseError, SentenceParser
-from speccompiler.source import SourceError, load_yaml
+from speccompiler.source import BRD as BRD_SHAPE, MODEL, STORY, SourceError, load_yaml
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 EN, AR = EXAMPLES / "leave-request", EXAMPLES / "leave-request-ar"
@@ -448,6 +448,105 @@ def test_every_code_has_a_way_to_correct_it():
     for f in (*(root / "compiler" / "speccompiler").glob("*.py"), root / "docs" / "diagnostics.md"):
         used |= set(re.findall(r"\b[EW]-[A-Z]+(?:-[A-Z]+)*\b", f.read_text(encoding="utf-8")))
     assert used <= set(FIXES) and all(f["fix_by"] in ("agent", "human") and f["fix_hint"] for f in FIXES.values())
+
+
+# ---- unknown keys ------------------------------------------------------
+STORY_KEYS = "id, title, actor, goal, covers, uses, requires, rules, ensures, acceptance, non_goals"
+
+
+def unknown(res):
+    return [(d["node_id"], d["source_span"]) for d in res["diagnostics"] if d["code"] == "W-UNKNOWN-KEY"]
+
+
+@pytest.mark.parametrize("src, old, new, key, text", [
+    (EN, "non_goals:\n", "require:\n  - status is Draft.\nnon_goals:\n", "require", "status is Draft."),
+    (AR, "ensures:\n", "require:\n  - الحالة هي مسودة.\nensures:\n", "require", "الحالة هي مسودة."),
+    (AR, "ensures:\n", "الشروط:\n  - الحالة is Draft.\nensures:\n", "الشروط", "الحالة is Draft."),
+], ids=["english", "arabic", "mixed"])
+def test_unknown_key_in_a_story_is_reported_with_its_content(project, src, old, new, key, text):
+    p = project(src)
+    edit(p, old, new)
+    res = build(p)
+    assert res["status"] == "built"
+    [d] = res["diagnostics"]
+    assert (d["code"], d["severity"], d["node_id"], d["source_span"]) == ("W-UNKNOWN-KEY", "warning", S14, f"{S14}#{key}")
+    assert d["message"] == f"unknown key '{key}': its content is not read. Known keys here: {STORY_KEYS}"
+    assert (d["source_text"], d["fix_by"]) == (text, "agent")
+    assert f"  > {text}" in (p / "out" / "feedback.md").read_text(encoding="utf-8")
+    for rel in ("prefix.aspec", S14.replace(".yaml", ".aspec")):   # the story hash covers the .aspec text only
+        assert (p / "out" / rel).read_text(encoding="utf-8") == (src / "expected" / rel).read_text(encoding="utf-8")
+
+
+def test_misspelled_requires_is_reported(project):
+    p = project()
+    edit(p, "requires:", "require:")
+    assert unknown(build(p)) == [(S14, f"{S14}#require")]
+
+
+def test_misspelled_requirements_are_reported(project):
+    p = project(BRD)
+    edit_file(p / "brd.yaml", "requirements:", "requirments:")
+    assert unknown(build(p)) == [("brd.yaml", "brd.yaml#requirments")]
+
+
+def test_unknown_keys_at_every_level_come_in_a_fixed_order(project):
+    p = project(BRD)
+    edit_file(p / "brd.yaml", "id: BRD-001\n", "zz: 1\nid: BRD-001\naa: 2\n")
+    edit_file(p / "brd.yaml", "  - id: REQ-002\n", "  - id: REQ-002\n    owner: HR\n")
+    edit_file(p / "brd.yaml", "  - id: SEC-01\n", "  - id: SEC-01\n    body: x\n")
+    edit_file(p / "model.yaml", "    can: [LeaveRequest.approve, LeaveRequest.reject]", "    cna: [LeaveRequest.approve, LeaveRequest.reject]")
+    edit_file(p / "model.yaml", "      reject: {", "      reject: {en: [x], ")
+    edit_file(p / "model.yaml", "constants:\n", "constants:\n  EXTRA: {note: x, ar: [سبب اخر]}\n")
+    assert unknown(build(p)) == [
+        ("model.yaml", "model.yaml#actors[1]/cna"), ("model.yaml", "model.yaml#flows[0]/events/reject/en"),
+        ("model.yaml", "model.yaml#constants/EXTRA/note"),
+        ("brd.yaml", "brd.yaml#zz"), ("brd.yaml", "brd.yaml#aa"), ("brd.yaml", "brd.yaml#sections[0]/body"),
+        ("brd.yaml", "brd.yaml#requirements[1]/owner")]
+
+
+def test_unknown_key_beside_an_error_of_the_same_file(project):
+    p = project(BRD)
+    edit_file(p / "brd.yaml", "  - id: REQ-005\n", "  - di: REQ-005\n")
+    edit_file(p / "model.yaml", "    initial: Draft\n", "    intial: Draft\n")
+    res = build(p)
+    assert [(d["code"], d["source_span"]) for d in res["diagnostics"] if d["code"] in ("E-SOURCE", "W-UNKNOWN-KEY")] == [
+        ("E-SOURCE", "model.yaml#flows[0]"), ("W-UNKNOWN-KEY", "model.yaml#flows[0]/intial"),
+        ("E-SOURCE", "brd.yaml#requirements[4]"), ("W-UNKNOWN-KEY", "brd.yaml#requirements[4]/di")]
+
+
+def test_unknown_key_in_a_measure_is_reported_once(project):
+    p = project(BRD)
+    edit_file(p / "brd.yaml", "metric: availability", "metric: availability, period: month")
+    assert codes(build(p)) == ["E-SCHEMA"]
+
+
+def test_unknown_key_is_reported_on_every_build(project):
+    p = project()
+    build(p)
+    edit(p, "goal:", "note: x\ngoal:")
+    for _ in range(2):
+        res = build(p)
+        assert (res["status"], codes(res)) == ("built", ["W-UNKNOWN-KEY"])
+    edit(p, "note: x\n", "")
+    assert build(p)["diagnostics"] == [] and not (p / "out" / "feedback.md").exists()
+
+
+def test_the_known_keys_are_those_of_the_specification():
+    text = (EXAMPLES.parent / "spec" / "compiler-logic.md").read_text(encoding="utf-8")
+    table = text.split("### 1.2 ")[1].split("\n\n")[2]
+    documented = [re.findall(r"`(\w+)`", row.split("|")[2]) for row in table.split("\n")[2:]]
+
+    def keys(shape):
+        if isinstance(shape, list):
+            yield from keys(shape[0])
+        elif isinstance(shape, dict):
+            if "*" not in shape:
+                yield [k.rstrip("!") for k in shape]
+            for sub in shape.values():
+                yield from keys(sub)
+
+    used = [k for shape in (BRD_SHAPE, MODEL, STORY) for k in keys(shape)]
+    assert sorted(map(tuple, used)) == sorted(map(tuple, [*documented, ["ar"]]))   # one row holds both events and constants
 
 
 # ---- limits of the loader ----------------------------------------------

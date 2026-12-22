@@ -11,7 +11,7 @@ Before it emits anything, it checks the requirements. Conflicting rules, uncover
 
 You write requirements in plain, controlled **English, Arabic or a mix of both**.
 
-> **Status: early (0.2.1).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
+> **Status: early (0.2.2).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
 
 ## Contents
 
@@ -169,7 +169,7 @@ More in [Architecture](docs/architecture.md).
 | Permissions | An actor who triggers an action without permission, an action nobody may perform |
 | Contracts and acceptance | An `ensures` that does not hold, an acceptance example that contradicts the rules |
 | BRD coverage | Uncovered requirements, non-functional requirements with no measure, stale stories |
-| Language and types | Free text, unknown names, ambiguous attributes, wrong types and values |
+| Language and types | Free text, unknown names, misspelled keys, ambiguous attributes, wrong types and values |
 
 Every code, its meaning and its fix: [Diagnostics reference](docs/diagnostics.md).
 

@@ -6,7 +6,7 @@ The algorithms behind each stage, in language-neutral pseudocode. This is the co
 
 ```
 build(project_dir, previous_manifest):
-    sources, problems = load_sources(project_dir)    # sections 1.1 and 3
+    sources, problems = load_sources(project_dir)    # sections 1.1, 1.2 and 3
     tree      = merkle(sources)                      # section 3
     if no problems and tree.root == previous_manifest.source_root and the last build did not fail:
         return previous_manifest                     # nothing changed
@@ -36,6 +36,33 @@ Each file is read on its own. A file that cannot be read is the error `E-SOURCE`
 | Nesting | 100 levels |
 
 An alias (`*name`) counts as if its value were written out. An alias inside the collection it refers to is refused, because that value has no end.
+
+### 1.2 Unknown keys
+
+A key that is not in this table is the warning `W-UNKNOWN-KEY`. Its content is not read, so a misspelled key would otherwise lose a part of the source without a word. It is not an error, because a project may hold keys of its own.
+
+| Mapping | Known keys |
+| --- | --- |
+| `brd.yaml` | `id`, `title`, `version`, `sections`, `requirements`, `out_of_scope` |
+| An item of `sections` | `id`, `title`, `text` |
+| An item of `requirements` | `id`, `type`, `text`, `section`, `priority`, `status`, `measure` |
+| `model.yaml` | `project`, `actors`, `entities`, `flows`, `terms`, `constants` |
+| `project` | `id`, `name` |
+| An item of `actors` | `id`, `name`, `ar`, `can` |
+| An item of `entities` | `id`, `name`, `ar`, `attributes` |
+| An item of `attributes` | `name`, `type`, `required`, `min`, `max`, `pattern`, `values`, `target`, `ar`, `values_ar` |
+| An item of `flows` | `id`, `entity`, `state`, `states`, `initial`, `terminal`, `events`, `transitions` |
+| An item of `transitions` | `from`, `to`, `event`, `actor`, `if` |
+| An item of `terms` | `id`, `name`, `definition`, `ar` |
+| A named entry of `events` or `constants` | `ar` |
+| A story | `id`, `title`, `actor`, `goal`, `covers`, `uses`, `requires`, `rules`, `ensures`, `acceptance`, `non_goals` |
+
+- The names under `rules`, `events`, `constants` and `values_ar` belong to the author. They are not keys in this sense.
+- An unknown key inside `measure` is an `E-SCHEMA` (pass 1) and gets no second message.
+- `node_id` is the file. The place is the path of the key: `brd.yaml#requirments`, or `model.yaml#entities[0]/attributes[1]/requird`. The message names the key and lists the known keys of that mapping in the order of the table.
+- The unknown keys of a file follow its `E-SOURCE` errors. A mapping comes before the mappings inside it. The keys of one mapping are in the order in which they are written, and the mappings inside it are in the order of the table.
+- They are reported for every file that is valid YAML, also when it has an `E-SOURCE` of another kind, and when one story or one BRD is compiled alone.
+- They are reported on every build: a project with an unknown key is never answered with "nothing changed".
 
 ## 2. Normalization
 
@@ -164,6 +191,7 @@ Each part skipped for one of these reasons is a `W-NOT-CHECKED` that names it an
 | 10 | Acceptance | Story without acceptance; acceptance whose `then` contradicts the rules | `E-NO-AC`, `E-AC-CONTRA` |
 | 11 | Provenance | `inferred` node without `confirmedBy`; blocking open question | `E-INFERRED`, `E-FREE-TEXT` |
 | 12 | Duplicates | Two rules with equal canonical form | `W-DUP-RULE` |
+| | Reading | A key the compiler does not know (section 1.2) | `W-UNKNOWN-KEY` |
 | | Any | A part was not checked | `W-NOT-CHECKED` |
 
 Passes 4, 5, 9 and 10 translate predicates to SMT and ask a solver:
@@ -266,7 +294,7 @@ One story alone gets every check of section 8 that does not need the other stori
 - With a BRD, `covers` is checked against it. Without one, a story that has `covers` gets `W-NOT-CHECKED` and is still compiled.
 - With the same BRD, the prefix and the story are byte for byte those a build of the whole project gives. Without a BRD the prefix has no limits and no exclusions, and the note says so; in the story only the hash that names the prefix differs.
 
-A BRD alone gets the checks of its own content: schema, repeated IDs, sections, and a measure for each non-functional requirement. The model is optional. Without it, each measure that names an entity or an event gets `W-NOT-CHECKED`. With it, the model is checked too. That no story covers a requirement is not an error here.
+A BRD alone gets the checks of its own content: schema, unknown keys, repeated IDs, sections, and a measure for each non-functional requirement. The model is optional. Without it, each measure that names an entity or an event gets `W-NOT-CHECKED`. With it, the model is checked too. That no story covers a requirement is not an error here.
 
 ## 13. Not covered yet
 

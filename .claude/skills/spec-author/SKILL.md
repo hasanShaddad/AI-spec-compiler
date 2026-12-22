@@ -227,7 +227,7 @@ acceptance:
 
 **The language cannot say yet:** time and dates ("within 3 days"), totals over many records, calculations beyond add and subtract. Do not force these into a pattern. Write the requirement as a `constraint` in its original words, so that the coding agent still sees it, and add a question: no rule checks it.
 
-**YAML traps:** put `yes`, `no`, `on`, `off`, dates and versions in quotes when they are text. Put a sentence that contains `: ` or ` #` in quotes. Do not write a key twice. Do not add keys of your own: the compiler does not read them.
+**YAML traps:** put `yes`, `no`, `on`, `off`, dates and versions in quotes when they are text. Put a sentence that contains `: ` or ` #` in quotes. Do not write a key twice. Do not add keys of your own: the compiler does not read them and warns with `W-UNKNOWN-KEY` on every build.
 
 ## Workflow
 
@@ -282,7 +282,7 @@ In the table, **ask** marks the codes with `fix_by: human`.
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `E-SOURCE` | A file is not valid YAML, lacks a key or repeats one | Correct the place in the message; when a key is repeated, keep the content of both |
-| `W-UNKNOWN-KEY` | A key the compiler does not read, often a misspelling | Correct the spelling and keep the content (versions after 0.2.1) |
+| `W-UNKNOWN-KEY` | A key the compiler does not read, often a misspelling | Compare it with the known keys in the message. Correct the spelling and keep the content; if it is no misspelling, move what matters to a known key and ask before you delete it |
 | `E-FREE-TEXT` | Sentence is outside the patterns | Rewrite it with the patterns; show the owner the rewrite |
 | `E-SCHEMA` | A part is missing or has a wrong form, such as an ID | Correct the part at the path shown |
 | `E-REF` | Unknown actor, entity, attribute, event or requirement | Fix the spelling, or propose adding the name to `model.yaml` and ask |

@@ -15,9 +15,9 @@
     <!-- no paths of the build machine in the package -->
     <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
-    <Version>0.2.1</Version>
-    <PackageReleaseNotes>Documentation only. The code is the same as in 0.2.0.
-New in the guide: how to compile files, how to compile stories from Azure DevOps, how to work with an AI agent, and every key of the model and of a story.
+    <Version>0.2.2</Version>
+    <PackageReleaseNotes>New: a key the compiler does not know, such as "requirments:" in a BRD or "require:" in a story, is the warning W-UNKNOWN-KEY with its place and the known keys. Earlier versions ignore it, and its content is lost without a message.
+The specification text is the same as in 0.2.0 and 0.2.1. A source with keys of your own still compiles, now with this warning.
 Security, for users of 0.1.x: update. 0.2.0 fixed two problems with YAML from outside (GHSA-r5w3-c3gf-w53h and YAML that refers to itself).</PackageReleaseNotes>
     <Authors>Hassan Shaddad</Authors>
     <Description>Turn a BRD and user stories into a short, checked spec that AI coding agents can build from. It finds conflicting rules, missing cases and uncovered requirements before any code is written. English and Arabic. Deterministic, with no LLM calls.</Description>
