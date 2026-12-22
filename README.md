@@ -138,7 +138,7 @@ SpecResult result = Compiler.CompileStory(storyYaml, modelYaml, brdYaml);   // o
 string answer = result.Success ? result.Text! : result.Feedback!;           // the specification, or every problem
 ```
 
-[Library guide](dotnet/src/SpecCompiler/PACKAGE.md): samples, errors, API and limits.
+[Library guide](dotnet/src/SpecCompiler/PACKAGE.md): files, text, Azure DevOps stories, errors, API and limits. To let a coding agent add the library to your project, give it the [integration prompt](docs/integration-prompt.md).
 
 Next: [write your first project](docs/getting-started.md).
 
@@ -187,7 +187,7 @@ See [`examples/leave-request-ar`](examples/leave-request-ar) for the story above
 
 The output is plain text, so any agent that reads files can use it. Two agent skills ship in [`skills/`](skills):
 
-- **`spec-author`** helps an agent turn a free-text BRD into the controlled language. It proposes; a person approves; the compiler judges. Problems that need a business decision go to a person.
+- **`spec-author`** helps an agent turn a free-text BRD or work items into `brd.yaml`, `model.yaml` and story files, then compile and correct them. It proposes; a person approves; the compiler judges. Problems that need a business decision go to a person.
 - **`spec-consumer`** teaches an agent to read `.aspec` files and to implement, test and review against them.
 
 Claude Code finds both in `.claude/skills/` when you open this repository. For another project, copy the skill folders there.
@@ -197,6 +197,8 @@ Claude Code finds both in `.claude/skills/` when you open this repository. For a
 | Document | For |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Writing and compiling a first project, step by step |
+| [Library guide](dotnet/src/SpecCompiler/PACKAGE.md) | Using the NuGet package in a .NET application |
+| [Integration prompt](docs/integration-prompt.md) | A coding agent that adds the package to your project |
 | [Language specification](spec/languages.md) | Every sentence pattern in English and Arabic, and the `.aspec` format |
 | [Diagnostics reference](docs/diagnostics.md) | What each error means and how to fix it |
 | [Architecture](docs/architecture.md) | Stages, source files, hashing and caching |

@@ -217,6 +217,14 @@ The first writes `STORY-001.aspec`: the shared prefix and the story in one file.
 
 Only a build of the whole project finds uncovered requirements and conflicts between stories.
 
+## From your own application
+
+The NuGet package [`AISpecCompiler`](https://www.nuget.org/packages/AISpecCompiler) does the same inside a .NET 10 application, for files and for text, such as stories from Azure DevOps. See the [library guide](../dotnet/src/SpecCompiler/PACKAGE.md). To let a coding agent add it, give it the [integration prompt](integration-prompt.md).
+
+## Let an agent write the sources
+
+The [`spec-author`](../skills/spec-author/SKILL.md) skill teaches an AI agent to write `brd.yaml`, `model.yaml` and the stories from a BRD or from work items, to compile them and to correct them. A person approves the wording and answers the business questions.
+
 ## Write in Arabic
 
 Give each name its Arabic forms in `model.yaml`, for example `ar: [الموظف]`, then write the sentences in Arabic. The [language specification](../spec/languages.md#15-arabic-and-mixed-sentences) lists every phrase, and [`examples/leave-request-ar`](../examples/leave-request-ar) is a complete example.

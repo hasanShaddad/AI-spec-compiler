@@ -13,6 +13,19 @@ An AI coding agent fills every gap in a requirement with a guess. AISpecCompiler
 
 > Early version (0.2). The compiler is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet.
 
+## Start here
+
+| You want to | Go to |
+| --- | --- |
+| See it work in one minute | [Quick start](#quick-start) |
+| Compile files on disk | [Compile files](#compile-files) |
+| Compile text from a request | [Use it in ASP.NET Core](#use-it-in-aspnet-core) |
+| Compile stories from Azure DevOps | [Compile stories from Azure DevOps](#compile-stories-from-azure-devops) |
+| Let an AI agent write the YAML, or add this package to your project | [Work with an AI agent](#work-with-an-ai-agent) |
+| Write the YAML yourself | [Write the sources](#write-the-sources) |
+
+The input is YAML with sentences in fixed patterns, not free prose. A BRD in Word or a story in ordinary words must be written in this form first.
+
 ## Install
 
 ```
@@ -188,7 +201,73 @@ The functions that take files write these, and never change a source:
 
 `result.OutputPath` is the written specification, or the feedback when there is an error. `CompileFolder` writes the same tree as the `speccompiler` command line.
 
-To read a folder and get text, use `Compiler.Compile(SpecSources.FromFolder(projectFolder))`.
+## Compile files
+
+A project is a folder. The names are fixed:
+
+```
+my-project/
+  model.yaml            every name a story may use
+  brd.yaml              the requirements (optional)
+  stories/STORY-*.yaml  one story per file
+```
+
+```csharp
+using SpecCompiler;
+
+// The whole project. Writes my-project/out/.
+SpecResult project = Compiler.CompileFolder("my-project");
+Console.WriteLine(project.Success ? $"Written: {project.OutputPath}" : project.Feedback);
+
+// One story while it is being written. Writes specs/STORY-001.aspec, or specs/STORY-001.feedback.md.
+SpecResult one = Compiler.CompileStoryFile(
+    "my-project/stories/STORY-001.yaml", "my-project/model.yaml", "my-project/brd.yaml", outDir: "specs");
+Console.WriteLine(one.OutputPath);
+```
+
+To read a folder and get text without writing anything, use `Compiler.Compile(SpecSources.FromFolder("my-project"))`.
+
+If a path comes from a user, accept only paths inside a folder you chose. The package reads and writes where it is told.
+
+## Compile stories from Azure DevOps
+
+Put the YAML of the story in the description of the work item, as a code block. Azure DevOps returns the field as HTML or Markdown, so take the YAML out first. The class [`WorkItemYaml`](https://github.com/hasanShaddad/AI-spec-compiler/blob/main/docs/integration-prompt.md#the-prompt) does that in about 40 lines: copy it into your project. It is not part of the package.
+
+```csharp
+using System.Net.Http.Json;
+using System.Text.Json;
+using SpecCompiler;
+
+public static class WorkItemCompiler
+{
+    /// <param name="devOps">BaseAddress https://dev.azure.com/{organization}/{project}/, signed in, with read access to work items.</param>
+    public static async Task<SpecResult?> CompileAsync(HttpClient devOps, int id, string model, string? brd)
+    {
+        JsonElement item = await devOps.GetFromJsonAsync<JsonElement>(
+            $"_apis/wit/workitems/{id}?fields=System.Description&api-version=7.1");
+        string? description = item.GetProperty("fields").TryGetProperty("System.Description", out JsonElement field)
+            ? field.GetString() : null;
+
+        string? story = WorkItemYaml.Extract(description);
+        return story is null ? null                                  // ordinary prose: somebody must write the YAML first
+            : Compiler.CompileStory(story, model, brd);
+    }
+}
+```
+
+Keep `model.yaml` and `brd.yaml` in your repository, because all stories share them. When the result is `null`, do not send the prose to the compiler: let an agent draft the YAML with the skill below, and let a person approve it. Before work starts on a set of stories, compile them together with `Compile`: one story alone does not show uncovered requirements or conflicts.
+
+## Work with an AI agent
+
+| File | Give it to | It then can |
+| --- | --- | --- |
+| [Integration prompt](https://github.com/hasanShaddad/AI-spec-compiler/blob/main/docs/integration-prompt.md) | A coding agent in your .NET project | Add this package, for files and for text such as Azure DevOps stories, with tests |
+| [`spec-author` skill](https://github.com/hasanShaddad/AI-spec-compiler/tree/main/skills/spec-author) | The agent that writes requirements | Turn a BRD or stories into `brd.yaml`, `model.yaml` and `stories/`, compile them and correct them |
+| [`spec-consumer` skill](https://github.com/hasanShaddad/AI-spec-compiler/tree/main/skills/spec-consumer) | The agent that writes the code | Read `.aspec` files, and implement and test against them |
+
+A skill is one `SKILL.md`. For Claude Code, copy its folder to `.claude/skills/` in your project. For another agent, give it the file as instructions.
+
+The agent writes YAML only. The compiler makes the intermediate representation (`ir.json`) and the `.aspec` files from it; nobody writes those by hand.
 
 ## What you get
 
@@ -279,11 +358,35 @@ These exceptions mean a mistake outside the sources: `ArgumentException` when th
 
 `Model` declares every name a story may use: `project`, `actors` with what they `can` do, `entities` with typed attributes, and one flow for each entity that has states. The quick start shows a complete one.
 
-Attribute types are `string`, `int`, `decimal`, `bool`, `date`, `datetime`, `enum` and `ref`. Add `required`, `min` and `max` where they apply: the solver uses them.
+| Part | Keys | Notes |
+| --- | --- | --- |
+| `project` | `id`, `name` | `id` in lower case letters, digits and hyphens |
+| `actors` | `id` (`ACT-001`), `name`, `can`, `ar` | `can` lists `Entity.event`. What is not listed is forbidden |
+| `entities` | `id` (`ENT-001`), `name`, `attributes`, `ar` | An attribute has `name`, `type`, and as needed `required`, `min`, `max`, `pattern`, `values`, `target`, `ar`, `values_ar` |
+| `flows` | `id` (`FLOW-001`), `entity`, `state`, `states`, `initial`, `terminal`, `events`, `transitions` | `state` is an `enum` attribute. A transition has `from`, `to`, `event`, `actor` and an optional `if` |
+| `constants` | Name, then `ar` | Codes that sentences use as values, such as `OUT_OF_BUDGET: {}` |
+| `terms` | `id` (`TERM-001`), `name`, `definition`, `ar` | Glossary |
+
+Attribute types are `string`, `int`, `decimal`, `bool`, `date`, `datetime`, `enum` (with `values`) and `ref` (with `target`, an entity). State every real limit with `min` and `max`: the solver uses them.
 
 ### The stories
 
-Each entry of `Stories` is one file name and its YAML. Sentences follow fixed patterns:
+A story is one YAML file, or one entry of `Stories` with a file name and its text:
+
+| Key | Required | Content |
+| --- | --- | --- |
+| `id` | yes | `STORY-001`, never reused. For a work item, use its number: `STORY-1482` |
+| `title`, `goal` | yes | Free text |
+| `actor` | yes | An actor of the model |
+| `uses` | yes | Entities of the model, the main one first |
+| `rules` | yes | A rule ID such as `RULE-001`, unique in the project, and its sentences |
+| `ensures` | yes | What is always true afterwards |
+| `acceptance` | yes | Examples with their results |
+| `covers` | with a BRD | The requirements it implements |
+| `requires` | no | What must be true before |
+| `non_goals` | no | Free text |
+
+Sentences follow fixed patterns:
 
 | Part | Pattern |
 | --- | --- |
@@ -293,7 +396,7 @@ Each entry of `Stories` is one file name and its YAML. Sentences follow fixed pa
 | Actions | set `attribute` to `value`; increase or decrease `attribute` by `value`; deduct `value` from `attribute`; add `value` to `attribute`; notify `Actor`; create a `Entity` |
 | Acceptance | Given `attribute` is `value` and ..., When the `Actor` `event`s a `Entity`, Then `condition`. |
 
-Sentences under one rule ID form one decision table and share one trigger. Text outside the patterns is rejected, never guessed. The fields `title`, `goal` and `non_goals` are free text.
+Sentences under one rule ID form one decision table and share one trigger. Text outside the patterns is rejected, never guessed.
 
 Give every story its own ID. Two stories with the same ID are the error `E-DUP-ID`, which names both files.
 
