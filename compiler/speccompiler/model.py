@@ -4,17 +4,16 @@ import re
 from .normalize import normalize
 
 
-class ModelError(Exception):
-    pass
-
-
 def prov(source):
     return {"source": source, "kind": "stated"}
 
 
 class Model:
+    """Read 'errors' after ir_entities(): with one entry the model must not be used."""
+
     def __init__(self, raw: dict):
         self.raw = raw
+        self.errors = []   # (place, message)
         self.project = raw["project"]
         self.actors = {a["name"]: a for a in raw.get("actors") or []}
         self.entities = {e["name"]: e for e in raw.get("entities") or []}
@@ -26,7 +25,8 @@ class Model:
         self.events = {}  # event name -> set of entity names
         for f in self.flows:
             if f["entity"] not in self.entities:
-                raise ModelError(f"flow {f['id']}: unknown entity {f['entity']}")
+                self.errors.append((f"model.yaml#flows/{f['id']}", f"flow {f['id']}: unknown entity {f['entity']}"))
+                continue
             for ev in f.get("events") or {}:
                 self.events.setdefault(ev, set()).add(f["entity"])
         self._alias = {}
@@ -37,12 +37,16 @@ class Model:
     # ---- aliases -------------------------------------------------------
     def _add(self, alias, canonical):
         a = normalize(alias)
+        if not a:
+            self.errors.append(("model.yaml", f"empty alias for {canonical}"))
+            return
         first, *rest = a.split()
         if first.startswith("ال") and len(first) > 3:
             first = first[2:]
         key = " ".join([first] + rest)
         if key in self._alias and self._alias[key] != canonical:
-            raise ModelError(f"alias '{alias}' maps to both {self._alias[key]} and {canonical}")
+            self.errors.append(("model.yaml", f"alias '{alias}' maps to both {self._alias[key]} and {canonical}"))
+            return
         self._alias[key] = canonical
 
     def _collect_aliases(self):
@@ -118,7 +122,8 @@ class Model:
                         a[k] = at[k]
                 if at["type"] == "ref":
                     if at.get("target") not in self.entity_id:
-                        raise ModelError(f"{e['name']}.{at['name']}: unknown target {at.get('target')}")
+                        self.errors.append((f"model.yaml#entities/{e['name']}", f"{e['name']}.{at['name']}: unknown target {at.get('target')}"))
+                        continue
                     a["target"] = self.entity_id[at["target"]]
                 attrs.append(a)
             out.append({"id": e["id"], "name": e["name"], "attributes": attrs,

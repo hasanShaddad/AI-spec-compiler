@@ -23,12 +23,7 @@ internal sealed class SchemaValidator
     }
 
     /// <summary>The schema that was compiled into the executable.</summary>
-    public static SchemaValidator ForIr()
-    {
-        using var stream = typeof(SchemaValidator).Assembly.GetManifestResourceStream("ir.schema.json")!;
-        using var reader = new StreamReader(stream, SourceText.Utf8);
-        return new SchemaValidator((Map)Json.Parse(reader.ReadToEnd())!);
-    }
+    public static SchemaValidator ForIr() => new(Json.Resource("ir.schema.json"));
 
     public IEnumerable<Error> Validate(object? instance) => Check(instance, _root, "$");
 

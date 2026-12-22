@@ -6,13 +6,17 @@ namespace SpecCompiler;
 /// <summary>Lowers parsed sentences to IR nodes with IDs and provenance (compiler-logic.md, section 7).</summary>
 internal static class StoryCompiler
 {
-    /// <summary>One story file to the IR fragment {story, rules, questions, diagnostics}.</summary>
-    public static Map CompileStory(Model model, string fileName, Map raw)
+    /// <summary>
+    /// One story to the IR fragment {story, rules, questions, broken, kept, diagnostics}. broken: IDs of rules, and keys
+    /// of the story, that hold a sentence with an error. kept: for 'requires' and 'ensures', the position in the source
+    /// of each condition in the IR.
+    /// </summary>
+    public static Map CompileStory(Model model, string src, Map raw)
     {
         string sid = raw.Str("id");
-        string number = DigitsOf(sid).ToString("000", CultureInfo.InvariantCulture);
-        string src = $"stories/{fileName}";
-        List<object?> diags = [], questions = [];
+        string number = (DigitsIn(sid) ?? 0).ToString("000", CultureInfo.InvariantCulture);
+        List<object?> diags = [], questions = [], broken = [];
+        var kept = new Map();
 
         void Problem(SentenceException e, string span, object? sentence)
         {
@@ -26,23 +30,46 @@ internal static class StoryCompiler
             diags.Add(Diag(e.Code, sid, span, $"{e.Message} in: {text}"));
         }
 
-        string actor = model.NameOf(raw.Need("actor"));
-        if (!model.Actors.ContainsKey(actor))
-            diags.Add(Diag("E-REF", sid, $"{src}#actor", $"unknown actor '{raw.Str("actor")}'"));
+        string actor = raw.ContainsKey("actor") ? model.NameOf(raw["actor"]) : "";
+        bool knownActor = model.Actors.ContainsKey(actor);
+        if (!raw.ContainsKey("actor")) diags.Add(Diag("E-SOURCE", sid, src, "missing key 'actor'"));
+        else if (!knownActor) diags.Add(Diag("E-REF", sid, $"{src}#actor", $"unknown actor '{raw.Str("actor")}'"));
         List<string> uses = [.. raw.ListOrEmpty("uses").Select(model.NameOf)];
         foreach (string u in uses.Where(u => !model.Entities.ContainsKey(u)))
             diags.Add(Diag("E-REF", sid, $"{src}#uses", $"unknown entity '{u}'"));
-        if (diags.Count > 0)
-            return new Map { ["story"] = null, ["rules"] = new List<object?>(), ["questions"] = questions, ["diagnostics"] = diags };
+        if (uses.Any(u => !model.Entities.ContainsKey(u)))   // no attribute could be resolved: every sentence would fail
+            return Fragment(null, []);
 
-        List<object?> ParseList(string key, Func<SentenceParser, object?, Map> parse)
+        Map Fragment(Map? story, List<Map> rules) => new()
         {
-            var parsed = new List<object?>();
-            var sentences = raw.ListOrEmpty(key);
-            for (int i = 0; i < sentences.Count; i++)
-                try { parsed.Add(parse(new SentenceParser(model, uses), sentences[i])); }
-                catch (SentenceException e) { Problem(e, $"{src}#{key}[{i}]", sentences[i]); }
+            ["story"] = story, ["rules"] = rules.ToList<object?>(), ["questions"] = questions,
+            ["broken"] = broken, ["kept"] = kept, ["diagnostics"] = diags,
+        };
+
+        void Broken(string part)
+        {
+            if (!broken.Contains(part)) broken.Add(part);
+        }
+
+        // The sentences without an error, each with its position in the source.
+        List<(int Index, Map Node)> ParseList(string key, Func<SentenceParser, object?, Map> parse)
+        {
+            var parsed = new List<(int, Map)>();
+            foreach (var (i, sentence) in raw.ListOrEmpty(key).Index())
+                try { parsed.Add((i, parse(new SentenceParser(model, uses), sentence))); }
+                catch (SentenceException e)
+                {
+                    Problem(e, $"{src}#{key}[{i}]", sentence);
+                    Broken(key);
+                }
             return parsed;
+        }
+
+        List<object?> Conditions(string key)
+        {
+            var parsed = ParseList(key, (p, s) => p.Condition(s));
+            kept[key] = parsed.Select(x => (object?)new BigInteger(x.Index)).ToList();
+            return parsed.Select(x => x.Node).ToList<object?>();
         }
 
         var rules = new List<Map>();
@@ -57,9 +84,15 @@ internal static class StoryCompiler
                 string span = $"{src}#rules/{rid}[{i}]";
                 Map r;
                 try { r = new SentenceParser(model, uses).Rule(sentences[i]); }
-                catch (SentenceException e) { Problem(e, span, sentences[i]); continue; }
+                catch (SentenceException e)
+                {
+                    Problem(e, span, sentences[i]);
+                    Broken(rid);
+                    continue;
+                }
                 if (rows.Count > 0 && !Value.Same(r["trigger"], trigger))
                 {
+                    Broken(rid);
                     diags.Add(Diag("E-RULE-TRIGGER", rid, span, "all sentences of one rule must share the same trigger"));
                     continue;
                 }
@@ -68,8 +101,12 @@ internal static class StoryCompiler
                 rows.Add(new Map { ["when"] = r["when"], ["then"] = r["then"], ["provenance"] = Model.Provenance(span) });
             }
             if (rows.Count == 0) continue;
-            string entity = trigger?.Str("entity") ?? uses.FirstOrDefault()
-                ?? throw new SourceException($"{rid} has no trigger, so the story must name an entity under 'uses'");
+            if ((trigger?.Str("entity") ?? uses.FirstOrDefault()) is not { } entity)
+            {
+                Broken(rid);
+                diags.Add(Diag("E-REF", rid, $"{src}#rules/{rid}", "the rule has no trigger, so the story must name an entity under 'uses'"));
+                continue;
+            }
             var node = new Map
             {
                 ["id"] = rid, ["entity"] = model.EntityId(entity), ["inputs"] = inputs.ToList<object?>(),
@@ -83,30 +120,33 @@ internal static class StoryCompiler
             rules.Add(node);
         }
 
-        // Acceptance comes first: open questions are numbered in this order.
-        var acceptance = ParseList("acceptance", (p, s) => p.Acceptance(s)).Select((a, i) =>
+        // Acceptance comes first: open questions are numbered in this order. An item is numbered by its place in the
+        // source, so an error in one item does not rename the others.
+        var acceptance = ParseList("acceptance", (p, s) => p.Acceptance(s)).Select(a =>
         {
-            var ac = new Map { ["id"] = $"AC-{number}-{i + 1}" };
-            foreach (var (k, v) in (Map)a!) ac[k] = v;
+            var ac = new Map { ["id"] = $"AC-{number}-{a.Index + 1}" };
+            foreach (var (k, v) in a.Node) ac[k] = v;
             return ac;
         }).ToList<object?>();
+        List<object?> requires = Conditions("requires"), ensures = Conditions("ensures");
+        if (!knownActor) return Fragment(null, []);
         var story = new Map
         {
-            ["id"] = sid, ["title"] = raw.Str("title"), ["actor"] = model.ActorId(actor), ["goal"] = raw.Str("goal"),
+            ["id"] = sid, ["title"] = raw.ContainsKey("title") ? raw.Str("title") : "", ["actor"] = model.ActorId(actor), ["goal"] = raw.ContainsKey("goal") ? raw.Str("goal") : "",
             ["uses"] = new Map
             {
                 ["entities"] = uses.Select(model.EntityId).ToList<object?>(),
                 ["rules"] = Sorted(rules.Select(r => r.Str("id"))),
                 ["flows"] = Sorted(model.Flows.Where(f => uses.Contains(f.Str("entity"))).Select(f => f.Str("id"))),
             },
-            ["requires"] = ParseList("requires", (p, s) => p.Condition(s)),
-            ["ensures"] = ParseList("ensures", (p, s) => p.Condition(s)),
+            ["requires"] = requires,
+            ["ensures"] = ensures,
             ["acceptance"] = acceptance,
             ["provenance"] = Model.Provenance(src),
         };
         if (Value.Truthy(raw.Get("covers"))) story["covers"] = Sorted(raw.Strings("covers"));
         if (Value.Truthy(raw.Get("non_goals"))) story["nonGoals"] = raw.Strings("non_goals").ToList<object?>();
-        return new Map { ["story"] = story, ["rules"] = rules.ToList<object?>(), ["questions"] = questions, ["diagnostics"] = diags };
+        return Fragment(story, rules);
     }
 
     public static (List<object?> Flows, List<Map> Diagnostics) CompileFlows(Model model)
@@ -154,12 +194,10 @@ internal static class StoryCompiler
     }
 
     /// <summary>The number in an ID: STORY-014 gives 14.</summary>
-    public static BigInteger DigitsOf(string id)
+    public static BigInteger? DigitsIn(string id)
     {
         string digits = string.Concat(id.Where(char.IsAsciiDigit));
-        return digits.Length > 0
-            ? BigInteger.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture)
-            : throw new SourceException($"ID '{id}' has no number");
+        return digits.Length > 0 ? BigInteger.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture) : null;
     }
 
     private static void CollectPaths(Map pred, ISet<string> paths)

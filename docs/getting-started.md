@@ -101,7 +101,7 @@ python -m speccompiler build expenses
 ```
 
 ```
-E-RULE-GAP RULE-001: no row covers this case
+E-RULE-GAP RULE-001: no row covers this case  [stories/STORY-001.yaml#rules/RULE-001]
     example: {"Claim.amount": 100.0, "Claim.status": "Draft"}
 failed: 1 error(s); nothing emitted
 ```
@@ -112,7 +112,9 @@ Nobody said what happens at exactly 100. Both acceptance examples are right, and
 built: 1 stories, parsed 1, cache hits 0, files written 2, unchanged 0
 ```
 
-The exit code is 0 for a clean build, 1 for a failed build or an unreadable source, and 2 for wrong usage, so a CI pipeline can stop on a broken specification.
+The exit code is 0 for a clean build, 1 for a failed build, and 2 for wrong usage, so a CI pipeline can stop on a broken specification.
+
+One run reports every problem, not only the first. When there is something to correct, `expenses/out/feedback.md` holds it in a form for people and AI agents: the place, the sentence, the example, what to do, and whether a person must decide. See the [diagnostics reference](diagnostics.md).
 
 ## 5. Read the output
 
@@ -185,9 +187,9 @@ requirements:
 Add `covers: [REQ-001]` to the story and build:
 
 ```
-E-REQ-UNCOVERED REQ-002: no story covers this functional requirement: A manager approves or rejects a waiting claim.
-W-EVENT-NO-STORY flows: no story says what happens on Claim.approve
-W-EVENT-NO-STORY flows: no story says what happens on Claim.reject
+E-REQ-UNCOVERED REQ-002: no story covers this functional requirement: A manager approves or rejects a waiting claim.  [brd.yaml#requirements/REQ-002]
+W-EVENT-NO-STORY flows: no story says what happens on Claim.approve  [model.yaml#flows]
+W-EVENT-NO-STORY flows: no story says what happens on Claim.reject  [model.yaml#flows]
 failed: 1 error(s); nothing emitted
 2 warning(s)
 ```
@@ -201,6 +203,19 @@ If you edit the text of a requirement and not the story that covers it, the next
 ```bash
 python -m speccompiler ack expenses STORY-001
 ```
+
+## One story, or one BRD
+
+The .NET executable also compiles a single file, for example while a story is being written:
+
+```powershell
+speccompiler.exe story expenses/stories/STORY-001.yaml --model expenses/model.yaml --brd expenses/brd.yaml -o out
+speccompiler.exe brd expenses/brd.yaml --model expenses/model.yaml -o out
+```
+
+The first writes `STORY-001.aspec`: the shared prefix and the story in one file. The second writes `brd.aspec`: the requirements, limits and exclusions. With an error, `NAME.feedback.md` and `NAME.feedback.json` come instead. A story needs its model. The other two files are optional, and what cannot be checked without them is named.
+
+Only a build of the whole project finds uncovered requirements and conflicts between stories.
 
 ## Write in Arabic
 

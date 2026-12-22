@@ -56,6 +56,8 @@ internal static class ResultExtensions
 {
     public static List<string> Codes(this BuildResult result) => [.. result.Diagnostics.Select(d => d.Str("code"))];
 
+    public static List<Map> Errors(this BuildResult result) => [.. result.Diagnostics.Where(Validator.IsError)];
+
     public static Map Diagnostic(this BuildResult result, string code) => result.Diagnostics.First(d => d.Str("code") == code);
 
     public static void AssertClean(this BuildResult result)

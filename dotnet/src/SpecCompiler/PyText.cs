@@ -59,7 +59,6 @@ internal static class PyText
         string s => Quote(s),
         List<object?> l => "[" + string.Join(", ", l.Select(Repr)) + "]",
         Map m => "{" + string.Join(", ", m.Select(kv => Quote(kv.Key) + ": " + Repr(kv.Value))) + "}",
-        YamlTimestamp t => t.Text,
         _ => throw new InvalidOperationException($"unexpected value type {v.GetType()}"),
     };
 

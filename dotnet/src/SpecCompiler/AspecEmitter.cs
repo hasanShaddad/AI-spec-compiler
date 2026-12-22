@@ -21,7 +21,7 @@ internal sealed class AspecEmitter
     {
         string[] parts = id.Split('-');
         string kind = parts[0] switch { "STORY" => "S", "RULE" => "R", "FLOW" => "F", var other => other };
-        return kind + PyText.Str(StoryCompiler.DigitsOf(parts[1]));
+        return kind + PyText.Str(StoryCompiler.DigitsIn(parts[1]));
     }
 
     // ---- expressions ---------------------------------------------------
@@ -136,6 +136,28 @@ internal sealed class AspecEmitter
     {
         string body = PrefixBody(), hash = Normalizer.ShortHash(body);
         return ($"aspec 1.0 prefix {hash}\n\n{body}", hash);
+    }
+
+    // ---- a BRD on its own ----------------------------------------------
+    /// <summary>The BRD without stories (languages.md, section 2.3).</summary>
+    public string Brd()
+    {
+        var brd = _ir.Obj("brd");
+        string version = brd.Str("version");
+        List<string> lines = [$"brd {brd.Str("id")} \"{brd.Str("title")}\"" + (version.Length > 0 ? $" version \"{version}\"" : "")];
+        lines.AddRange(brd.Maps("sections").Select(x => $"section {x.Str("id")} \"{x.Str("title")}\""));
+        List<string> requirements =
+        [
+            .. _ir.Maps("requirements").Where(r => r.Str("status") == "active" && r.Str("type") is not ("nfr" or "constraint")).Select(r =>
+                $"req {r.Str("id")} {r.Str("type")}"
+                + (r.ContainsKey("priority") ? $" {r.Str("priority")}" : "")
+                + (r.ContainsKey("section") ? $" in {r.Str("section")}" : "")
+                + $" \"{string.Join(' ', PyText.Split(r.Str("text")))}\""),
+        ];
+        foreach (var group in (List<string>[])[requirements, [.. Extra()]])
+            if (group.Count > 0) lines.AddRange(["", .. group]);
+        string body = string.Join('\n', lines) + "\n";
+        return $"aspec 1.0 brd {Normalizer.ShortHash(body)}\n\n{body}";
     }
 
     // ---- one story -----------------------------------------------------

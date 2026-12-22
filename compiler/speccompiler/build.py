@@ -4,37 +4,53 @@ from pathlib import Path
 
 from . import COMPILER_VERSION, GRAMMAR_VERSION, IR_VERSION
 from .emit_aspec import Emitter, short
-from .model import Model, ModelError
+from .feedback import NOT_CHECKED, complete, render
+from .model import Model
 from .normalize import H, canonical_json, normalize_tree
 from .parser import compile_flows, compile_story
-from .source import load_yaml
-from .validate import validate
+from .source import BRD, MODEL, STORY, SourceError, check_shape, load_yaml
+from .validate import Known, diag, validate
 
 VERSIONS = {"compiler_version": COMPILER_VERSION, "ir_schema_version": IR_VERSION, "grammar_version": GRAMMAR_VERSION}
 GROUPS = ("requires", "rules", "ensures", "acceptance")
 
 
-def duplicate_ids(stories, brd=None):
-    """Units are keyed by ID: a repeated one would silently replace the other. stories: [(file name, raw)]."""
-    out, first = [], {}
+def split_duplicates(stories, brd):
+    """Units are keyed by ID: a repeated one would silently replace the other. stories: [(file name, raw)].
 
-    def error(uid, message, span):
-        out.append({"code": "E-DUP-ID", "severity": "error", "node_id": str(uid), "message": message, "source_span": span})
-
+    Return ({id: (file name, raw)}, the later stories with a used ID, the BRD without repeated units, diagnostics).
+    """
+    first, later, diags = {}, [], []
     for fname, raw in stories:
-        sid = str(raw["id"])
+        if "id" not in raw:                                  # its sentences can still be read
+            later.append((fname, {**raw, "id": f"stories/{fname}"}))
+            diags.append(diag("E-SOURCE", f"stories/{fname}", "missing key 'id'", f"stories/{fname}"))
+            continue
+        sid = raw["id"]
         if sid in first:
-            error(sid, f"duplicate ID, already used in stories/{first[sid]}", f"stories/{fname}")
+            later.append((fname, raw))
+            diags.append(diag("E-DUP-ID", sid, f"duplicate ID, already used in stories/{first[sid][0]}", f"stories/{fname}"))
         else:
-            first[sid] = fname
-    for kind in ("sections", "requirements"):
-        seen = set()
-        for u in (brd or {}).get(kind) or []:
-            uid = str(u["id"])
-            if uid in seen:
-                error(uid, f"duplicate ID in {kind}", "brd.yaml")
-            seen.add(uid)
-    return out
+            first[sid] = (fname, raw)
+    if brd:
+        brd = {"id": "BRD-000", **brd}                       # a missing ID is reported by check_shape
+        for kind in ("sections", "requirements"):
+            seen, kept = set(), []
+            for i, u in enumerate(brd.get(kind) or []):
+                if "id" not in u:
+                    continue
+                if u["id"] in seen:
+                    diags.append(diag("E-DUP-ID", u["id"], f"duplicate ID in {kind}", f"brd.yaml#{kind}[{i}]"))
+                else:
+                    kept.append(u)
+                seen.add(u["id"])
+            if kind in brd:
+                brd[kind] = kept
+    return first, later, brd, diags
+
+
+def covers_of(raw):
+    return sorted(str(x) for x in raw.get("covers") or [])
 
 
 def unit_hash(kind, uid, raw):
@@ -96,9 +112,9 @@ def story_dependencies(model: Model, raw_story, tree):
     return sorted(tree["units"][i] for i in ids) + [H(canonical_json(normalize_tree(model.constants)))]
 
 
-def stale_diags(stale):
-    return [{"code": "W-STALE-STORY", "severity": "warning", "node_id": sid,
-             "message": f"{', '.join(reqs)} changed after this story was written; review it, then edit the story or run 'ack'"}
+def stale_diags(stale, stories):
+    return [diag("W-STALE-STORY", sid, f"{', '.join(reqs)} changed after this story was written; review it, then edit the story or run 'ack'",
+                 f"stories/{stories[sid][0]}", severity="warning")
             for sid, reqs in sorted(stale.items())]
 
 
@@ -120,6 +136,22 @@ def trace_report(ir):
     return "\n".join(lines) + "\n"
 
 
+def write_diagnostics(out_dir, diags):
+    """diagnostics.json for code, feedback.md for a person or an agent. With nothing to say there is no feedback.md."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "diagnostics.json").write_text(json.dumps(diags, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    feedback = render(diags)
+    if feedback:
+        (out_dir / "feedback.md").write_text(feedback, encoding="utf-8")
+    else:
+        (out_dir / "feedback.md").unlink(missing_ok=True)
+
+
+def last_build_failed(out_dir):
+    path = out_dir / "diagnostics.json"
+    return path.exists() and '"severity": "error"' in path.read_text(encoding="utf-8")
+
+
 def ack(project_dir, story_id, out_dir=None):
     """Record that a person reviewed a stale story and it still holds."""
     out_dir = Path(out_dir) if out_dir else Path(project_dir) / "out"
@@ -127,6 +159,10 @@ def ack(project_dir, story_id, out_dir=None):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     removed = manifest.get("stale", {}).pop(story_id, None)
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    diags = out_dir / "diagnostics.json"
+    if removed and diags.exists():
+        write_diagnostics(out_dir, [d for d in json.loads(diags.read_text(encoding="utf-8"))
+                                    if (d["code"], d["node_id"]) != ("W-STALE-STORY", story_id)])
     return removed
 
 
@@ -136,22 +172,43 @@ def build(project_dir, out_dir=None, force=False):
     cache_dir = project_dir / ".speccache"
     stats = {"stories": 0, "parsed": 0, "cache_hits": 0, "emitted": 0, "unchanged": 0, "changed_nodes": []}
 
-    model_raw = load_yaml(project_dir / "model.yaml", "model.yaml")
-    loaded = [(f.name, load_yaml(f, f"stories/{f.name}"))
-              for f in sorted((project_dir / "stories").glob("*.yaml"))]
-    stories = {raw["id"]: (fname, raw) for fname, raw in loaded}
-    stats["stories"] = len(stories)
+    known, diags, sources = Known(), [], {}
+
+    def load(path, name, shape):
+        """The file as a mapping, or None with the reasons among the diagnostics."""
+        try:
+            sources[name] = load_yaml(path)
+        except SourceError as exc:
+            diags.append(diag("E-SOURCE", name, str(exc), name))
+            return None
+        problems = check_shape(sources[name], shape, name)
+        diags.extend(diag("E-SOURCE", name, message, span) for span, message in problems)
+        only_ids = shape is BRD and all(message == "missing key 'id'" for _, message in problems)
+        return sources[name] if not problems or only_ids else None
+
+    model_raw = load(project_dir / "model.yaml", "model.yaml", MODEL)
+    loaded = []
+    for f in sorted((project_dir / "stories").glob("*.yaml")):
+        raw = load(f, f"stories/{f.name}", STORY)
+        if raw is None:
+            known.unreadable.append(f"stories/{f.name}")
+        else:
+            loaded.append((f.name, raw))
     brd_path = project_dir / "brd.yaml"
-    brd = load_yaml(brd_path, "brd.yaml") if brd_path.exists() else None
-    if duplicates := duplicate_ids(loaded, brd):
-        return {"status": "failed", "diagnostics": duplicates, "stats": stats, "manifest": None}
-    tree = merkle(model_raw, stories, brd)
+    brd = load(brd_path, "brd.yaml", BRD) if brd_path.exists() else None
+    if brd is None and brd_path.exists():
+        diags.append(diag(NOT_CHECKED, "brd", "which requirements the stories cover, because brd.yaml cannot be read", "brd.yaml", severity="warning"))
+    stories, repeated, brd, duplicates = split_duplicates(loaded, brd)
+    diags += duplicates
+    stats["stories"] = len(stories)
+    tree = merkle(model_raw or {}, stories, brd)
 
     manifest_path = out_dir / "manifest.json"
     prev = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() and not force else {}
     same_versions = all(prev.get(k) == v for k, v in VERSIONS.items())
-    if prev and same_versions and prev.get("source_root") == tree["root"]:
-        return {"status": "up-to-date", "diagnostics": stale_diags(prev.get("stale", {})), "stats": stats, "manifest": prev}
+    if prev and same_versions and prev.get("source_root") == tree["root"] and not diags and not last_build_failed(out_dir):
+        return {"status": "up-to-date", "diagnostics": complete(stale_diags(prev.get("stale", {}), stories), sources),
+                "stats": stats, "manifest": prev}
     if prev and same_versions:
         stats["changed_nodes"] = diff(prev.get("tree", {}), tree)
 
@@ -163,60 +220,67 @@ def build(project_dir, out_dir=None, force=False):
             if old_units.get(sid) != tree["units"][sid]:
                 continue                                   # the story itself was edited: it is fresh
             reqs = set(prev.get("stale", {}).get(sid, []))
-            reqs |= {r for r in raw.get("covers") or [] if r in old_units and old_units[r] != tree["units"].get(r)}
+            reqs |= {r for r in raw.get("covers") or [] if r in old_units and r in tree["units"] and old_units[r] != tree["units"][r]}
             if reqs:
                 stale[sid] = sorted(reqs)
 
-    try:
-        model = Model(model_raw)
+    ir = {"irVersion": IR_VERSION, "project": {"id": "unknown", "name": "unknown", "sourceRoot": tree["root"]},
+          **{k: [] for k in ("terms", "actors", "entities", "rules", "flows", "stories", "openQuestions")}}
+    model = Model(model_raw) if model_raw is not None else None
+    if model:
         entities = model.ir_entities()
-    except ModelError as exc:
-        d = [{"code": "E-MODEL", "severity": "error", "node_id": "model", "message": str(exc)}]
-        return {"status": "failed", "diagnostics": d, "stats": stats, "manifest": None}
-
-    flows, diags = compile_flows(model)
+        diags += [diag("E-MODEL", "model", message, span) for span, message in model.errors]
     fragments = {}
-    cache_dir.mkdir(exist_ok=True)
-    for sid, (fname, raw) in stories.items():
-        key = H(tree["units"][sid], *story_dependencies(model, raw, tree), *VERSIONS.values())[7:]
-        cached = cache_dir / f"{key}.json"
-        if cached.exists() and not force:
-            fragments[sid] = json.loads(cached.read_text(encoding="utf-8"))
-            stats["cache_hits"] += 1
-        else:
-            fragments[sid] = compile_story(model, fname, raw)
-            cached.write_text(canonical_json(fragments[sid]), encoding="utf-8")
-            stats["parsed"] += 1
-        diags += fragments[sid]["diagnostics"]
-
-    ir = {
-        "irVersion": IR_VERSION,
-        "project": {"id": model.project["id"], "name": model.project["name"], "sourceRoot": tree["root"]},
-        "terms": model.ir_terms(), "actors": model.ir_actors(), "entities": entities,
-        "rules": sorted((r for f in fragments.values() for r in f["rules"]), key=lambda n: n["id"]),
-        "flows": flows,
-        "stories": sorted((f["story"] for f in fragments.values() if f["story"]), key=lambda n: n["id"]),
-        "openQuestions": sorted((q for f in fragments.values() for q in f["questions"]), key=lambda n: n["id"]),
-    }
+    if not model or model.errors:
+        known.model = False
+        known.uncompiled = [(raw["id"], covers_of(raw), f"stories/{fname}") for fname, raw in [*stories.values(), *repeated]]
+        diags.append(diag(NOT_CHECKED, "model", "the stories, rules and flows, until model.yaml is corrected", "model.yaml", severity="warning"))
+    else:
+        flows, flow_diags = compile_flows(model)
+        diags += flow_diags
+        known.broken_flows = {d["node_id"] for d in flow_diags}
+        cache_dir.mkdir(exist_ok=True)
+        for sid, (fname, raw) in stories.items():
+            key = H(f"stories/{fname}", tree["units"][sid], *story_dependencies(model, raw, tree), *VERSIONS.values())[7:]
+            cached = cache_dir / f"{key}.json"
+            if cached.exists() and not force:
+                fragments[sid] = json.loads(cached.read_text(encoding="utf-8"))
+                stats["cache_hits"] += 1
+            else:
+                fragments[sid] = compile_story(model, fname, raw)
+                cached.write_text(canonical_json(fragments[sid]), encoding="utf-8")
+                stats["parsed"] += 1
+            diags += fragments[sid]["diagnostics"]
+            known.broken[sid], known.kept[sid] = fragments[sid]["broken"], fragments[sid]["kept"]
+        for fname, raw in repeated:
+            diags += compile_story(model, fname, raw)["diagnostics"]
+        for fname, raw in [stories[sid] for sid, f in fragments.items() if not f["story"]] + repeated:
+            known.uncompiled.append((raw["id"], covers_of(raw), f"stories/{fname}"))
+        ir.update({
+            "project": {"id": model.project["id"], "name": model.project["name"], "sourceRoot": tree["root"]},
+            "terms": model.ir_terms(), "actors": model.ir_actors(), "entities": entities,
+            "rules": sorted((r for f in fragments.values() for r in f["rules"]), key=lambda n: n["id"]),
+            "flows": flows,
+            "stories": sorted((f["story"] for f in fragments.values() if f["story"]), key=lambda n: n["id"]),
+            "openQuestions": sorted((q for f in fragments.values() for q in f["questions"]), key=lambda n: n["id"]),
+        })
+    known.reported = {d["source_span"] for d in diags if d["code"] == "E-FREE-TEXT"}
     if brd:
         ir["brd"] = {"id": brd["id"], "title": str(brd.get("title", "")), "version": str(brd.get("version", "")),
-                     "sections": [{"id": x["id"], "title": str(x["title"]), "hash": tree["units"][x["id"]]}
+                     "sections": [{"id": x["id"], **({"title": str(x["title"])} if "title" in x else {}), "hash": tree["units"][x["id"]]}
                                   for x in sorted(brd.get("sections") or [], key=lambda x: x["id"])],
                      "outOfScope": [str(x) for x in brd.get("out_of_scope") or []]}
         ir["requirements"] = []
         for r in sorted(brd.get("requirements") or [], key=lambda x: x["id"]):
-            node = {"id": r["id"], "type": r["type"], "text": str(r["text"]).strip(), "status": r.get("status", "active"),
+            node = {"id": r["id"], **({"type": r["type"]} if "type" in r else {}), "text": str(r.get("text", "")).strip(),
+                    "status": r.get("status", "active"),
                     "provenance": {"source": f"brd.yaml#requirements/{r['id']}", "kind": "stated"}}
             for k in ("section", "priority", "measure"):
                 if k in r:
                     node[k] = r[k]
             ir["requirements"].append(node)
-    if not any(d["severity"] == "error" for d in diags):
-        diags += validate(ir)
-    diags += stale_diags(stale)
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "diagnostics.json").write_text(json.dumps(diags, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    diags = complete(diags + validate(ir, known) + stale_diags(stale, stories), sources)
+    write_diagnostics(out_dir, diags)
     if any(d["severity"] == "error" for d in diags):
         return {"status": "failed", "diagnostics": diags, "stats": stats, "manifest": None}
 

@@ -12,29 +12,34 @@ internal sealed class BuildStats
 
 internal enum BuildStatus { Built, UpToDate, Failed }
 
-internal sealed record BuildResult(BuildStatus Status, List<Map> Diagnostics, BuildStats Stats, Map? Manifest);
+internal sealed record BuildResult(BuildStatus Status, List<Map> Diagnostics, BuildStats Stats, CompilationOutput? Output);
 
 /// <summary>Incremental build of a project folder: cache, manifest and output files around <see cref="Compilation"/>.</summary>
 internal static class Builder
 {
-    public static BuildResult Build(string projectDir, string? outDir = null, bool force = false)
+    /// <param name="projectDir">The project folder.</param>
+    /// <param name="outDir">The output folder; "out" in the project folder if null.</param>
+    /// <param name="force">Ignore the cache and the previous manifest.</param>
+    /// <param name="incremental">
+    /// Keep parsed stories in ".speccache", and do nothing if no source changed. Without it, every call has a full output.
+    /// </param>
+    public static BuildResult Build(string projectDir, string? outDir = null, bool force = false, bool incremental = true)
     {
         outDir ??= Path.Combine(projectDir, "out");
         string manifestPath = Path.Combine(outDir, "manifest.json");
         var sources = LoadFolder(projectDir);
         var stats = new BuildStats { Stories = sources.Stories.Count };
-        if (sources.Duplicates.Count > 0) return new(BuildStatus.Failed, sources.Duplicates, stats, null);
-        var tree = new MerkleTree(sources.Model, sources.RawStories, sources.Brd);
 
         Map prev = !force && File.Exists(manifestPath) ? ReadJson(manifestPath) : [];
         bool sameVersions = Compilation.SameVersions(prev);
-        if (sameVersions && prev.Get("source_root") as string == tree.Root)
-            return new(BuildStatus.UpToDate, Compilation.StaleDiagnostics(prev.MapOrEmpty("stale")), stats, prev);
-        if (sameVersions) stats.ChangedNodes = tree.ChangedSince(prev.MapOrEmpty("tree"));
+        if (incremental && sameVersions && prev.Get("source_root") as string == sources.Tree.Root && sources.Diagnostics.Count == 0 && !LastBuildFailed(outDir))
+            return new(BuildStatus.UpToDate, Feedback.Complete(Compilation.StaleDiagnostics(prev.MapOrEmpty("stale"), sources), sources.Raw), stats, null);
+        if (sameVersions) stats.ChangedNodes = sources.Tree.ChangedSince(prev.MapOrEmpty("tree"));
 
         string cacheDir = Path.Combine(projectDir, ".speccache");
-        var result = Compilation.Run(sources, tree, prev, (key, compile) =>
+        var result = Compilation.Run(sources, prev, (key, compile) =>
         {
+            if (!incremental) return compile();
             string cached = Path.Combine(Directory.CreateDirectory(cacheDir).FullName, key + ".json");
             if (!force && File.Exists(cached))
             {
@@ -47,10 +52,8 @@ internal static class Builder
             return fragment;
         });
 
-        if (result.Diagnostics is [var only] && only.Str("code") == "E-MODEL") return new(BuildStatus.Failed, result.Diagnostics, stats, null);
-        Directory.CreateDirectory(outDir);
-        SourceText.Write(Path.Combine(outDir, "diagnostics.json"), Json.Indented(result.Diagnostics.ToList<object?>()) + "\n");
-        if (result.Manifest is not { } manifest) return new(BuildStatus.Failed, result.Diagnostics, stats, null);
+        WriteDiagnostics(outDir, result.Diagnostics);
+        if (result.Manifest is not { } manifest) return new(BuildStatus.Failed, result.Diagnostics, stats, result);
 
         // ---- write, skipping every node whose text did not change (early cutoff) ----
         Directory.CreateDirectory(Path.Combine(outDir, "stories"));
@@ -70,31 +73,61 @@ internal static class Builder
             }
             SourceText.Write(path, text);
         }
-        return new(BuildStatus.Built, result.Diagnostics, stats, manifest);
+        return new(BuildStatus.Built, result.Diagnostics, stats, result);
+    }
+
+    public const string FeedbackFile = "feedback.md";
+
+    /// <summary>diagnostics.json for code, feedback.md for a person or an agent. With nothing to say there is no feedback.md.</summary>
+    private static void WriteDiagnostics(string outDir, List<Map> diagnostics)
+    {
+        Directory.CreateDirectory(outDir);
+        SourceText.Write(Path.Combine(outDir, "diagnostics.json"), Json.Indented(diagnostics.ToList<object?>()) + "\n");
+        string feedback = Path.Combine(outDir, FeedbackFile);
+        if (Feedback.Render(diagnostics) is { } text) SourceText.Write(feedback, text);
+        else File.Delete(feedback);
+    }
+
+    private static bool LastBuildFailed(string outDir)
+    {
+        string path = Path.Combine(outDir, "diagnostics.json");
+        return File.Exists(path) && SourceText.Read(path).Contains("\"severity\": \"error\"", StringComparison.Ordinal);
     }
 
     /// <summary>Record that a person reviewed a stale story and it still holds. Returns the requirements it was stale against.</summary>
     public static List<string> Ack(string projectDir, string storyId, string? outDir = null)
     {
-        string path = Path.Combine(outDir ?? Path.Combine(projectDir, "out"), "manifest.json");
+        outDir ??= Path.Combine(projectDir, "out");
+        string path = Path.Combine(outDir, "manifest.json");
         var manifest = ReadJson(path);
         var removed = Compilation.Acknowledge(manifest, storyId);
         SourceText.Write(path, Json.Indented(manifest) + "\n");
+        string diagnostics = Path.Combine(outDir, "diagnostics.json");
+        if (removed.Count > 0 && File.Exists(diagnostics))
+            WriteDiagnostics(outDir, [.. ReadJsonList(diagnostics).Where(d => (d.Str("code"), d.Str("node_id")) != ("W-STALE-STORY", storyId))]);
         return removed;
     }
 
     private static ProjectSources LoadFolder(string projectDir)
     {
-        var s = SpecSources.FromFolder(projectDir);
-        return ProjectSources.Load(s.Model, s.Stories.Select(f => (f.Key, f.Value)), s.Brd);
+        string brd = Path.Combine(projectDir, "brd.yaml");
+        return new(Scope.Project, SourceInput.FromFile(Path.Combine(projectDir, "model.yaml"), "model.yaml"),
+            SpecSources.StoryFiles(projectDir).Select(f => SourceInput.FromFile(f.FullName, "stories/" + f.Name)),
+            File.Exists(brd) ? SourceInput.FromFile(brd, "brd.yaml") : null);
     }
 
-    private static Map ReadJson(string path)
+    private static Map ReadJson(string path) => (Map)Parse(path, v => v is Map);
+
+    private static IEnumerable<Map> ReadJsonList(string path) => ((List<object?>)Parse(path, v => v is List<object?> l && l.All(x => x is Map))).Cast<Map>();
+
+    private static object Parse(string path, Predicate<object?> expected)
     {
-        try { return (Map)Json.Parse(SourceText.Read(path))!; }
-        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidCastException)
+        string reason = "unexpected content";
+        try
         {
-            throw new SourceException($"{path} is damaged; delete it and build again ({e.Message})");
+            if (Json.Parse(SourceText.Read(path)) is { } value && expected(value)) return value;
         }
+        catch (System.Text.Json.JsonException e) { reason = e.Message; }
+        throw new SourceException($"{path} is damaged; delete it and build again ({reason})");
     }
 }

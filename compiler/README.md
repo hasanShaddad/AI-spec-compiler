@@ -23,7 +23,7 @@ python -m speccompiler build ../examples/leave-management-brd   # a complete BRD
 python -m pytest -q
 ```
 
-Outputs go to `<project>/out/`: `prefix.aspec`, `stories/*.aspec`, `trace.md`, `ir.json`, `manifest.json`, `diagnostics.json`.
+Outputs go to `<project>/out/`: `prefix.aspec`, `stories/*.aspec`, `trace.md`, `ir.json`, `manifest.json`, `diagnostics.json`, and `feedback.md` when there is something to correct. One run reports every problem it can find.
 
 ## Project layout
 

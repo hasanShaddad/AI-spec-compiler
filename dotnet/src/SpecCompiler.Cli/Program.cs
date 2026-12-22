@@ -18,10 +18,16 @@ namespace SpecCompiler
         private const string Usage = """
             usage: speccompiler build <project> [-o OUT] [--force]
                    speccompiler ack <project> <STORY-id> [-o OUT]
+                   speccompiler story <story.yaml> --model <model.yaml> [--brd <brd.yaml>] [-o OUT]
+                   speccompiler brd <brd.yaml> [--model <model.yaml>] [-o OUT]
 
               build        compile a project to agent specifications
               ack          mark a stale story as reviewed
-              -o, --out    output folder (default: <project>/out)
+              story        compile one story on its own
+              brd          compile a BRD on its own
+              --model      the shared model
+              --brd        the BRD; with it, the story's 'covers' is checked
+              -o, --out    output folder (default: "out" in the project, or beside the file)
               --force      ignore the cache and the previous manifest
               -h, --help   show this text
             """;
@@ -37,16 +43,23 @@ namespace SpecCompiler
                     stdout.WriteLine(Usage);
                     return 0;
                 }
-                var (positional, outDir, force) = Parse(args);
+                var (positional, outDir, force, model, brd) = Parse(args);
+                bool single = positional is ["story" or "brd", ..];
+                if (single ? force || (brd is not null && positional[0] == "brd") : model is not null || brd is not null)
+                    throw new UsageException("this option does not belong to the command");
                 switch (positional)
                 {
+                    case ["story", var file]:
+                        return Report(Compiler.CompileStoryFile(file, model, brd, outDir), stdout);
+                    case ["brd", var file]:
+                        return Report(Compiler.CompileBrdFile(file, model, outDir), stdout);
                     case ["build", var project]:
                         return Report(Builder.Build(project, outDir, force), stdout);
                     case ["ack", var project, var story] when !force:
                         var reviewed = Builder.Ack(project, story, outDir);
                         stdout.WriteLine(reviewed.Count > 0 ? $"{story}: reviewed against {string.Join(", ", reviewed)}" : $"{story} was not stale");
                         return 0;
-                    default: throw new UsageException("expected 'build <project>' or 'ack <project> <STORY-id>'");
+                    default: throw new UsageException("expected 'build <project>', 'ack <project> <STORY-id>', 'story <story.yaml>' or 'brd <brd.yaml>'");
                 }
             }
             catch (UsageException e)
@@ -55,7 +68,7 @@ namespace SpecCompiler
                 stderr.WriteLine($"speccompiler: error: {e.Message}");
                 return 2;
             }
-            catch (Exception e) when (e is SourceException or IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is SourceException or IOException or UnauthorizedAccessException or ArgumentException)
             {
                 stderr.WriteLine($"speccompiler: error: {e.Message}");
                 return 1;
@@ -72,33 +85,49 @@ namespace SpecCompiler
             }
         }
 
-        private static (List<string> Positional, string? OutDir, bool Force) Parse(string[] args)
+        private static (List<string> Positional, string? OutDir, bool Force, string? Model, string? Brd) Parse(string[] args)
         {
             var positional = new List<string>();
-            string? outDir = null;
+            string? outDir = null, model = null, brd = null;
             bool force = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
-                if (a is "-o" or "--out")
-                    outDir = ++i < args.Length ? args[i] : throw new UsageException($"{a} needs a folder");
-                else if (a.StartsWith("--out=", StringComparison.Ordinal)) outDir = a["--out=".Length..];
+                string? Value(string name) =>
+                    a == name ? ++i < args.Length ? args[i] : throw new UsageException($"{a} needs a path")
+                    : a.StartsWith(name + "=", StringComparison.Ordinal) ? a[(name.Length + 1)..] : null;
+
+                if (Value("-o") is { } o) outDir = o;
+                else if (Value("--out") is { } folder) outDir = folder;
+                else if (Value("--model") is { } m) model = m;
+                else if (Value("--brd") is { } b) brd = b;
                 else if (a == "--force") force = true;
                 else if (a.StartsWith('-')) throw new UsageException($"unknown option {a}");
                 else positional.Add(a);
             }
-            return (positional, outDir, force);
+            return (positional, outDir, force, model, brd);
+        }
+
+        private static void Print(SpecDiagnostic d, TextWriter stdout)
+        {
+            stdout.WriteLine(d);
+            if (d.CounterExample is not null) stdout.WriteLine($"    example: {d.CounterExample}");
+        }
+
+        /// <summary>One story or one BRD.</summary>
+        private static int Report(SpecResult result, TextWriter stdout)
+        {
+            foreach (var d in result.Diagnostics) Print(d, stdout);
+            int errors = result.Diagnostics.Count(d => d.IsError), warnings = result.Diagnostics.Count - errors;
+            stdout.WriteLine(result.Success ? $"built: {result.OutputPath}" : $"failed: {errors} error(s); nothing emitted");
+            if (warnings > 0) stdout.WriteLine($"{warnings} warning(s)");
+            if (result.FeedbackPath is not null) stdout.WriteLine($"feedback: {result.FeedbackPath}");
+            return result.Success ? 0 : 1;
         }
 
         private static int Report(BuildResult result, TextWriter stdout)
         {
-            foreach (var d in result.Diagnostics)
-            {
-                string line = $"{d.Str("code")} {d.Str("node_id")}: {d.Str("message")}";
-                if (d.ContainsKey("source_span")) line += $"  [{d.Str("source_span")}]";
-                stdout.WriteLine(line);
-                if (d.ContainsKey("counter_example")) stdout.WriteLine($"    example: {Json.Inline(d["counter_example"])}");
-            }
+            foreach (var d in result.Diagnostics) Print(SpecDiagnostic.From(d), stdout);
             var s = result.Stats;
             int errors = result.Diagnostics.Count(Validator.IsError), warnings = result.Diagnostics.Count - errors;
             switch (result.Status)

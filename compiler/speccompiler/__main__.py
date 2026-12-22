@@ -5,7 +5,6 @@ import json
 import sys
 
 from .build import ack, build
-from .source import SourceError
 
 
 def main(argv=None):
@@ -25,11 +24,7 @@ def main(argv=None):
         print(f"{args.story}: reviewed against {', '.join(removed)}" if removed else f"{args.story} was not stale")
         return 0
 
-    try:
-        res = build(args.project, args.out, args.force)
-    except SourceError as exc:
-        print(f"speccompiler: error: {exc}", file=sys.stderr)
-        return 1
+    res = build(args.project, args.out, args.force)
     for d in res["diagnostics"]:
         line = f"{d['code']} {d['node_id']}: {d['message']}"
         if d.get("source_span"):

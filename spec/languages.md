@@ -253,11 +253,29 @@ Entities, actors, flows, non-functional requirements, constraints and scope excl
 | `Requirement` of type `nfr` | `nfr` line in the prefix |
 | `Requirement` of type `constraint` | `constraint` line in the prefix, text unchanged |
 | `brd.outOfScope`, deferred requirements | `out` lines in the prefix |
-| Other requirement text | Not emitted; see `trace.md` |
+| Other requirement text | Not emitted in a project; see `trace.md`. `req` line when a BRD is compiled on its own (2.3) |
 | `Term` | Not emitted; terms are resolved to names before emission |
 | `provenance`, hashes | Not emitted; kept in the build manifest |
 
-### 2.3 Open points
+### 2.3 A BRD on its own
+
+A BRD compiled without stories (compiler-logic.md, section 12.1) gives one text. In a project, a functional requirement reaches the agent as a story; here there is none, so the requirement itself is written out:
+
+```ebnf
+header    = "aspec" VERSION "brd" HASH ;
+brd       = "brd" BRDID STRING [ "version" STRING ] NL { section } { req } { nfr | constraint } { scope } ;
+section   = "section" SECID STRING NL ;
+req       = "req" REQID type [ priority ] [ "in" SECID ] STRING NL ;
+type      = "functional" | "business_rule" | "data" ;
+priority  = "must" | "should" | "could" ;
+```
+
+- `req` holds each active requirement that is not an `nfr` or a `constraint`. The text is the author's, with line breaks turned into spaces.
+- `nfr`, `constraint` and `out` lines are those of the shared prefix.
+- The free text of a section is not written; only its ID and title are.
+- The text says what the business asked for, not how the system behaves. An agent uses it to write stories, not code.
+
+### 2.4 Open points
 
 - The syntax above is one candidate. The evaluation compares it with YAML and a TypeScript-like form on token count and agent accuracy, per model.
 - No construct yet for time-based rules, rules over many records, or data volumes.

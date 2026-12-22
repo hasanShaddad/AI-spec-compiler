@@ -26,6 +26,14 @@ internal static class Json
         return FromElement(doc.RootElement);
     }
 
+    /// <summary>A file of spec/ that was compiled into the assembly.</summary>
+    public static Map Resource(string name)
+    {
+        using var stream = typeof(Json).Assembly.GetManifestResourceStream(name)!;
+        using var reader = new StreamReader(stream, SourceText.Utf8);
+        return (Map)Parse(reader.ReadToEnd())!;
+    }
+
     private static object? FromElement(JsonElement e)
     {
         switch (e.ValueKind)
@@ -97,8 +105,6 @@ internal static class Json
                     Line(depth);
                     sb.Append('}');
                     break;
-                case YamlTimestamp t:
-                    throw new SourceException($"line {t.Line}: YAML reads {t.Text} as a date; put it in quotes");
                 default: throw new InvalidOperationException($"not a JSON value: {x.GetType()}");
             }
         }

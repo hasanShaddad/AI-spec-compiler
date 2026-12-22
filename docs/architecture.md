@@ -15,7 +15,7 @@ flowchart TD
     C -->|yes| IR[Typed IR]
     C -->|no| P[Tokenize and parse] --> IR
     IR --> V[Validate]
-    V -->|errors| D[Diagnostics, exit code 1]
+    V -->|errors| D[diagnostics.json, feedback.md, exit code 1]
     V -->|clean| E[Emit changed files]
     E --> O[prefix.aspec, stories, trace.md, manifest.json]
 ```
@@ -31,7 +31,7 @@ flowchart TD
 | Emit | Templates over the IR | `emit_aspec.py` | `AspecEmitter.cs` |
 | Build | Merkle tree, cache, manifest, trace report | `build.py` | `MerkleTree.cs`, `Compilation.cs`, `Builder.cs` |
 
-The algorithms are in [`spec/compiler-logic.md`](../spec/compiler-logic.md). That file, [`spec/languages.md`](../spec/languages.md) and [`spec/ir.schema.json`](../spec/ir.schema.json) are the contract; the two implementations follow it.
+The algorithms are in [`spec/compiler-logic.md`](../spec/compiler-logic.md). That file, [`spec/languages.md`](../spec/languages.md), [`spec/ir.schema.json`](../spec/ir.schema.json) and [`spec/fixes.json`](../spec/fixes.json) are the contract; the two implementations follow it.
 
 ## Intermediate representation
 
@@ -46,6 +46,10 @@ The algorithms are in [`spec/compiler-logic.md`](../spec/compiler-logic.md). Tha
 | Requirement | Type, status, measure, and the stories that cover it |
 
 Each node has a permanent ID and records the source sentence it came from.
+
+## All problems in one run
+
+An error in one part does not hide a problem in another. Each stage hands on what is still sound: a story that cannot be parsed is left out, a rule with a wrong name is not sent to the solver, and the rest is checked. Each part that was left out is named with `W-NOT-CHECKED`. `feedback.py` and `Feedback.cs` then add the sentence as written, what to do, and who may do it (from [`spec/fixes.json`](../spec/fixes.json)), and write one record for programs and one text for people and agents.
 
 ## How the solver is used
 
@@ -74,4 +78,4 @@ A failed build writes no manifest, so the next build still compares with the las
 
 ## Two implementations
 
-Python is the reference. The .NET port gives the same files and hashes, and `dotnet/tests/parity/parity.py` checks this by sending the examples, edited examples and random edits through both. Known differences are in [`dotnet/README.md`](../dotnet/README.md#differences-from-the-python-reference).
+Python is the reference. The .NET port gives the same files and hashes, and `dotnet/tests/parity/parity.py` checks this by sending the examples, edited examples and random edits through both. The .NET port also compiles one story or one BRD on its own, as text or as files. Known differences are in [`dotnet/README.md`](../dotnet/README.md#differences-from-the-python-reference).

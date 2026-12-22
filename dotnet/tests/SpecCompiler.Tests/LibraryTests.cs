@@ -49,7 +49,7 @@ public class LibraryTests
         Assert.True(gap.IsError);
         Assert.Equal("RULE-031", gap.Node);
         Assert.Contains("LeaveRequest.requested_days", gap.CounterExample);
-        Assert.Equal("E-RULE-GAP RULE-031: no row covers this case", gap.ToString());
+        Assert.Equal("E-RULE-GAP RULE-031: no row covers this case  [stories/STORY-014.yaml#rules/RULE-031]", gap.ToString());
     }
 
     [Fact]
@@ -71,9 +71,10 @@ public class LibraryTests
         {
             var result = Compiler.Compile(broken);
             Assert.False(result.Success);
-            Assert.Equal("E-SOURCE", Assert.Single(result.Diagnostics).Code);
+            Assert.All(result.Diagnostics, d => Assert.Contains(d.Code, (string[])["E-SOURCE", "W-NOT-CHECKED", "E-REQ-UNCOVERED"]));
+            Assert.Null(result.Text);
         }
-        Assert.StartsWith("model.yaml: ", Compiler.Compile(With(s, model: yaml)).Diagnostics[0].Message);
+        Assert.Equal("model.yaml", Compiler.Compile(With(s, model: yaml)).Diagnostics[0].Node);
     }
 
     [Fact]
@@ -87,22 +88,23 @@ public class LibraryTests
         });
         Assert.Empty(result.Files);
         Assert.Equal("E-DUP-ID STORY-014: duplicate ID, already used in stories/copy.yaml  [stories/STORY-014.yaml]",
-            Assert.Single(result.Diagnostics).ToString());
+            Assert.Single(result.Diagnostics, d => d.IsError).ToString());
     }
 
     [Fact]
     public void A_repeated_key_is_a_diagnostic_with_its_place()
     {
-        var d = Assert.Single(Compiler.Compile(With(Example(TestProject.En), story: t => t + "\nid: STORY-015\n")).Diagnostics);
+        var d = Assert.Single(Compiler.Compile(With(Example(TestProject.En), story: t => t + "\nid: STORY-015\n")).Diagnostics, d => d.IsError);
         Assert.Equal("E-SOURCE", d.Code);
-        Assert.Matches("^stories/STORY-014.yaml: line [0-9]+: key 'id' is repeated, first used on line [0-9]+$", d.Message);
+        Assert.Equal("stories/STORY-014.yaml", d.Node);
+        Assert.Matches("^line [0-9]+: key 'id' is repeated, first used on line [0-9]+$", d.Message);
     }
 
     [Fact]
     public void Deep_nesting_does_not_end_the_process()
     {
         var result = Compiler.Compile(With(Example(TestProject.En), model: new string('[', 100_000)));
-        Assert.Equal("E-SOURCE", Assert.Single(result.Diagnostics).Code);
+        Assert.Equal("E-SOURCE", Assert.Single(result.Diagnostics, d => d.IsError).Code);
     }
 
     [Fact]
@@ -184,6 +186,6 @@ public class LibraryTests
 
     [Fact]
     public void Only_the_api_is_public() =>
-        Assert.Equal(["Compiler", "SpecDiagnostic", "SpecResult", "SpecSources"],
+        Assert.Equal(["Compiler", "SpecDiagnostic", "SpecFixBy", "SpecResult", "SpecSources"],
             typeof(Compiler).Assembly.GetExportedTypes().Select(t => t.Name).Order(StringComparer.Ordinal));
 }

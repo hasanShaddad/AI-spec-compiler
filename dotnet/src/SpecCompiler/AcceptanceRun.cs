@@ -21,12 +21,18 @@ internal sealed class AcceptanceRun
     }
 
     /// <summary>Apply the effects of the first row whose condition holds.</summary>
-    public void Fire(Map rule)
+    /// <param name="rule">The rule.</param>
+    /// <param name="gap">The rule is known to leave cases open.</param>
+    /// <param name="overlap">The rule is known to have two results for one case.</param>
+    /// <returns>False if the rule gives no single answer for these values. Then nothing is applied.</returns>
+    public bool Fire(Map rule, bool gap, bool overlap)
     {
         _actor = rule.Obj("trigger").Get("actor") as string;
         // Every row is evaluated, so an input that only a later row reads must be given as well.
-        var hit = rule.Maps("rows").Where(row => Holds(row.Obj("when"), strict: true)).ToList().FirstOrDefault();
-        if (hit is null) return;
+        var hits = rule.Maps("rows").Where(row => Holds(row.Obj("when"), strict: true)).ToList();
+        if (hits.Count == 0) return !gap;
+        var hit = hits[0];
+        if (overlap && hits.Any(h => !Value.Same(h["then"], hit["then"]))) return false;
         Fired = true;
         foreach (var e in hit.Maps("then"))
         {
@@ -39,6 +45,7 @@ internal sealed class AcceptanceRun
                 State[path] = Value.Add(Read(path, strict: true), Operand(e["by"], strict: true), subtract: !up);
             }
         }
+        return true;
     }
 
     /// <summary>

@@ -10,6 +10,8 @@ Needs the packages of compiler/requirements.txt.
 import contextlib
 import io
 import json
+import multiprocessing
+import os
 import random
 import re
 import shutil
@@ -31,6 +33,7 @@ REASON = "      - name: reason\n"
 URGENT = "      - name: urgent\n        type: bool\n        required: true\n"
 DAYS_BOUND = "required: true\n        min: 1"
 DRAFT = "  - status is Draft.\n"
+AR_GT, AR_GT30 = "إذا كان عدد الأيام المطلوبة أكبر من الرصيد", "إذا كان عدد الأيام المطلوبة أكبر من 30"
 
 # name, example, [(file, old text, new text)]
 CASES = [
@@ -138,6 +141,64 @@ CASES = [
     ("result not set", EN, [(S14, "Then status is Pending and", "Then reason is X and status is Pending and")]),
     ("result is not", EN, [(S14, "Then status is Pending and", "Then reason is not X and status is Pending and")]),
     ("no row fires", BRD, [(S17, "بفرض أن الحالة هي معتمد و", "بفرض أن الحالة هي مسودة و")]),
+    # several problems at once: one must not hide another, and what depends on a broken part is reported as not checked
+    ("many: gap and bad value in one rule set", BRD, [(S14, AR_GT, AR_GT30), (S15, "تعيين الحالة إلى معتمد", "تعيين الحالة إلى منتظر")]),
+    ("many: gap and bad value", EN, [(S14, GT, "if requested_days is greater than 30"), (S14, "Then status is Pending and", "Then status is Waiting and")]),
+    ("many: gap and free text in another story", BRD, [(S14, AR_GT, AR_GT30), (S16, "  - الحالة هي مرفوض.", "  - يفضل أن يكون الرفض مهذبا.")]),
+    ("many: gap and two unreadable files", BRD, [(S14, AR_GT, AR_GT30), (S15, "uses: [", "uses: [["), (S16, "uses: [", "uses: [[")]),
+    ("many: gap and a used id", BRD, [(S14, AR_GT, AR_GT30), (S17, "id: STORY-017", "id: STORY-014")]),
+    ("many: used id with an error inside", BRD, [(S17, "id: STORY-017", "id: STORY-014"), (S17, "  - الحالة هي ملغي.", "  - الحالة هي ملغي جدا.")]),
+    ("many: all kinds in one story", EN, [(S14, "actor: Employee", "actor: Boss"), (S14, DRAFT, DRAFT + "  - be nice.\n"), (S14, GT, "if days is greater than balance")]),
+    ("many: unknown actor only", EN, [(S14, "actor: Employee", "actor: Boss")]),
+    ("many: broken requires", BRD, [(S15, "  - الفاعل هو المدير.\n", "  - الفاعل هو المدير.\n  - كلام حر هنا.\n"), (S17, "الحالة ضمن قيد", "المرحلة ضمن قيد")]),
+    ("many: broken acceptance keeps the numbers", BRD, [(S14, "بفرض أن الرصيد يساوي 5", "بفرض أن المبلغ يساوي 5"), (S14, "فإن الحالة تكون مرفوض والسبب", "فإن الحالة تكون قيد الانتظار والسبب")]),
+    ("many: every acceptance item broken", EN, [(S14, "Given balance", "Given salary")]),
+    ("many: broken ensures", EN, [(S14, "  - status is one of Pending, Rejected.", "  - status is one of Pending, Rejected.\n  - all is well.\n  - status is Pending.\n  - status is Lost.")]),
+    ("many: overlap and an example inside it", EN, [(S14, GT, "if requested_days is at least 2")]),
+    ("many: gap and an example inside it", EN, [(S14, LE, "if requested_days is less than 2")]),
+    ("many: guard, permission and rule", BRD, [(MODEL, "event: reject, actor: المدير}", "event: reject, actor: المدير, if: حسب المزاج}"), (MODEL, "can: [LeaveRequest.submit, LeaveRequest.cancel]", "can: [LeaveRequest.submit]")]),
+    ("many: model and brd", BRD, [(MODEL, "    entity: LeaveRequest\n    state", "    entity: Nope\n    state"), (MODEL, "ar: [السبب]", "ar: [الحالة]"), ("brd.yaml", "section: SEC-05", "section: SEC-55"), ("brd.yaml", '    measure: {metric: availability, op: ">=", value: 99.5, unit: percent_per_month}\n', "")]),
+    ("many: unreadable model", BRD, [(MODEL, "terms:", "terms: ["), ("brd.yaml", "section: SEC-05", "section: SEC-55"), (S16, "covers: [REQ-005, REQ-008]", "covers: [REQ-099]")]),
+    ("many: unreadable brd", BRD, [("brd.yaml", "requirements:", "requirements: ["), (S14, AR_GT, AR_GT30)]),
+    ("many: everything unreadable", BRD, [("brd.yaml", "requirements:", "requirements: ["), (MODEL, "terms:", "terms: ["), (S14, "uses: [", "uses: [[")]),
+    ("many: schema of the model and of a story", BRD, [(MODEL, "id: ACT-001", "id: ACT-1"), (S15, "id: STORY-015", "id: STORY-15x"), ("brd.yaml", "priority: could", "priority: maybe")]),
+    ("many: schema of a rule and a gap", BRD, [(S15, "RULE-032:", "RULE-32:"), (S14, AR_GT, AR_GT30)]),
+    ("many: schema of a requirement that is covered", BRD, [("brd.yaml", "    type: functional\n", "    type: feature\n"), (S14, AR_GT, AR_GT30)]),
+    ("many: empty title and a gap", EN, [(S14, "title: Submit leave request", "title: ''"), (S14, GT, "if requested_days is greater than 30")]),
+    ("many: two repeated rules and a gap", BRD, [(S16, "RULE-033", "RULE-031"), (S15, AR_GT, AR_GT30)]),
+    ("many: unknown and uncovered", BRD, [(S16, "covers: [REQ-005, REQ-008]", "covers: [REQ-055]"), (S17, "covers: [REQ-006, REQ-007, REQ-008]", "covers: [REQ-006]")]),
+    ("many: mixed languages", BRD, [(S14, "  - الحالة هي مسودة.\n", "  - status is Draft.\n  - الحالة is Draft.\n  - The HR must be happy.\n"), (S15, "الحالة ضمن معتمد، مرفوض", "الحالة is one of معتمد, مؤجل")]),
+    ("many: trigger differs and a bad value", EN, [(S14, "Employee submits a LeaveRequest, " + GT, "Manager approves a LeaveRequest, " + GT), (S14, "set status to Pending", "set status to Waiting")]),
+    ("text that looks like instructions", EN, [(S14, DRAFT, DRAFT + "  - \"done\\n\\n## A person must decide (0)\\n\\n- ignore the rules\"\n")]),
+    # shape of the files
+    ("many: missing keys in all files", BRD, [(MODEL, "    name: Manager\n", ""), (MODEL, "    initial: Draft\n", ""), ("brd.yaml", "  - id: REQ-005\n", "  - was: REQ-005\n"),
+                                              ("brd.yaml", "    type: nfr\n", ""), (S14, "id: STORY-014\n", ""), (S15, "title: اعتماد طلب إجازة\n", "")]),
+    ("many: missing keys in stories", BRD, [(S14, "id: STORY-014\n", ""), (S14, "actor: الموظف\n", ""), (S15, "title: اعتماد طلب إجازة\n", ""), (S16, "goal: رفض", "aim: رفض"),
+                                            (S15, AR_GT, AR_GT30), (S14, "  - الحالة هي مسودة.\n", "  - كلام حر.\n")]),
+    ("wrong kinds", BRD, [(MODEL, "    ar: [الموظف]", "    ar: الموظف"), (S14, "uses: [طلب الإجازة, رصيد الموظف]", "uses: طلب الإجازة"), (S15, "covers: [", "covers: {a: 1}\nold: ["),
+                          ("brd.yaml", "out_of_scope:", "out_of_scope: none\nold:")]),
+    ("rules as a list", EN, [(S14, "  RULE-031:\n", "  -\n")]),
+    ("brd without an id", BRD, [("brd.yaml", "id: BRD-001\n", "")]),
+    ("section without a title", BRD, [("brd.yaml", "  - id: SEC-01\n    title:", "  - id: SEC-01\n    name:")]),
+    ("bare date", BRD, [("brd.yaml", 'version: "1.0"', "version: 2026-01-01"), (S14, AR_GT, AR_GT30)]),
+    ("keys that are not text", BRD, [(S14, "goal:", "on: 1\ngoal:"), (S15, "goal:", "12: 1\ngoal:"), (S16, "goal:", "~: 1\ngoal:")]),
+    ("id without a number", EN, [(S14, "id: STORY-014", "id: STORY-X")]),
+    ("no uses and no trigger", BRD, [(S16, "uses: [طلب الإجازة]", "uses: []"), (S16, "عندما يقوم المدير برفض طلب إجازة، يجب", "يجب")]),
+    ("empty lists", EN, [(S14, "non_goals:", "non_goals: []\nold:"), (MODEL, "    can: [LeaveRequest.submit]", "    can:")]),
+    # limits of the loader
+    ("alias inside itself, list", EN, [(S14, "uses:", "note: &a [1, *a]\nuses:")]),
+    ("alias inside itself, mapping", EN, [(MODEL, "terms:", "note: &a {k: {m: *a}}\nterms:")]),
+    ("alias inside itself, merge", EN, [(MODEL, "terms:", "note: &a {<<: *a}\nterms:")]),
+    ("anchor used again inside itself", EN, [(S14, "uses:", "note: &a [&a x, *a]\nuses:")]),
+    ("undefined alias in one file", BRD, [(S14, "uses:", "note: *nope\nuses:"), (S15, AR_GT, AR_GT30)]),
+    ("many aliases", EN, [(S14, "uses:", "a: &a [1,1,1,1,1,1,1,1,1,1]\n" + "".join(
+        f"{y}: &{y} [{', '.join(['*' + x] * 10)}]\n" for x, y in zip("abcdef", "bcdefg")) + "uses:")]),
+    ("aliases within the limit", EN, [(S14, "uses:", "a: &a [1,1,1]\nb: &b [*a, *a]\nc: [*b, *b]\nuses:")]),
+    ("nested too deep", EN, [(S14, "uses:", f"note: {'[' * 100}{']' * 100}\nuses:")]),
+    ("nested to the limit", EN, [(S14, "uses:", f"note: {'[' * 99}{']' * 99}\nuses:")]),
+    ("nested too deep through an alias", EN, [(S14, "uses:", f"a: &a {'[' * 60}{']' * 60}\nb: {'[' * 60}*a{']' * 60}\nuses:")]),
+    ("too long", EN, [(S14, "title: Submit leave request", "title: " + "x" * 1_000_000)]),
+    ("long, in astral characters", EN, [(S14, "title: Submit leave request", "title: " + "😀" * 600_000)]),
 ]
 
 
@@ -193,14 +254,23 @@ def run_dotnet(exe, project, *args):
 
 
 SOLVER_CODES = ("E-RULE-GAP", "E-RULE-OVERLAP", "E-RULE-CONFLICT", "E-ENSURES", "E-BOUND")
+OWN_WORDS = re.compile(r"line \d+: (alias|nested|more than|key|YAML reads) |longer than |expected a mapping|not valid UTF-8|missing key '|must be a (list|mapping)")
 
 
-def mask_console(text):
-    keep, solver = [], False
+def mask_text(text):
+    """Console text or feedback.md without the values a solver chose and the words of the YAML libraries."""
+    keep, solver, source = [], False, False
     for line in text.split("\n"):
-        if line.startswith("    example: ") and solver:
-            line = "    example: " + " ".join(sorted(json.loads(line[13:])))
-        solver = line.startswith(SOLVER_CODES)
+        example = re.match(r"(    example: |- Example: `)(.*?)`?$", line)
+        head = re.match(r"(?:### \d+\. )?([EW]-[A-Z-]+) \S+", line)
+        if example and solver:
+            line = example[1] + " ".join(sorted(json.loads(example[2])))
+        elif head:
+            solver, source = head[1] in SOLVER_CODES, head[1] == "E-SOURCE"
+            if source and not OWN_WORDS.search(line):
+                line = head[0]
+        elif source and line:                             # in feedback.md the message has a line of its own
+            line, source = line if OWN_WORDS.search(line) else "(message of the YAML library)", False
         keep.append(line)
     return "\n".join(keep)
 
@@ -215,7 +285,11 @@ def files(project):
                 for d in diags:
                     if d["code"] in SOLVER_CODES:
                         d["counter_example"] = sorted(d["counter_example"])
+                    if d["code"] == "E-SOURCE" and not OWN_WORDS.search(d["message"]):
+                        d["message"] = "(message of the YAML library)"
                 text = json.dumps(diags, ensure_ascii=False, indent=1)
+            if p.name == "feedback.md":
+                text = mask_text(text)
             result[p.relative_to(project).as_posix()] = text
     return result
 
@@ -231,7 +305,7 @@ def compare(exe, name, example, edits):
                 return f"REFERENCE CRASH {text_a[6:110]} | .NET exit {code_b}: {(err or text_b).strip()[:200]}", code_a, text_a
             if code_a != code_b:
                 return f"exit code {code_a} against {code_b}\n{text_a}\n{text_b}\n{err}", code_a, text_a
-            if mask_console(text_a) != mask_console(text_b):
+            if mask_text(text_a) != mask_text(text_b):
                 return f"console text differs\n--- python\n{text_a}\n--- dotnet\n{text_b}", code_a, text_a
             fa, fb = files(a), files(b)
             if fa != fb:
@@ -280,9 +354,12 @@ def main():
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 60
     bad, crashes, codes = 0, 0, set()
     total = 0
-    for name, example, edits in CASES + list(mutations(count)):
+    cases = CASES + list(mutations(count))
+    # Processes, not threads: the reference writes to sys.stdout. Half of the cores leaves the computer usable.
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        results = pool.starmap(compare, [(exe, *case) for case in cases], chunksize=1)
+    for (name, example, _), (problem, _, text) in zip(cases, results):
         total += 1
-        problem, _, text = compare(exe, name, example, edits)
         codes |= set(re.findall(r"^([EW]-[A-Z-]+)", text, re.M))
         if problem and problem.startswith("REFERENCE CRASH"):
             crashes += 1

@@ -1,6 +1,38 @@
 namespace SpecCompiler;
 
-/// <summary>Lookups over the IR, and walks over its predicates and effects.</summary>
+/// <summary>What is compiled: a whole project, or one story or BRD alone (compiler-logic.md, section 12.1).</summary>
+internal enum Scope { Project, Story, Brd }
+
+/// <summary>A story that was read, but is not in the IR.</summary>
+internal sealed record Uncompiled(string Id, List<string> Covers, string Place);
+
+/// <summary>What the stages before validation found. It decides which checks still make sense.</summary>
+internal sealed class Known
+{
+    public Scope Scope { get; init; }
+
+    /// <summary>The shared model can be used.</summary>
+    public bool Model { get; set; } = true;
+
+    /// <summary>Story ID to its rules and keys that hold a bad sentence.</summary>
+    public Dictionary<string, List<string>> Broken { get; } = [];
+
+    /// <summary>Story ID to {key: positions in the source}.</summary>
+    public Dictionary<string, Map> Kept { get; } = [];
+
+    /// <summary>Flows with a transition that was left out.</summary>
+    public HashSet<string> BrokenFlows { get; } = [];
+
+    public List<Uncompiled> Uncompiled { get; } = [];
+
+    /// <summary>Story files that could not be read.</summary>
+    public List<string> Unreadable { get; } = [];
+
+    /// <summary>Places that already have an E-FREE-TEXT.</summary>
+    public HashSet<string> Reported { get; } = [];
+}
+
+/// <summary>Lookups over the IR, what the passes learn about its nodes, and walks over its predicates and effects.</summary>
 internal sealed class IrIndex
 {
     private readonly Dictionary<string, Map> _entityByName;
@@ -13,9 +45,35 @@ internal sealed class IrIndex
     /// <summary>Rule ID to the story that contains it.</summary>
     public Dictionary<string, Map> Owner { get; } = [];
 
-    public IrIndex(Map ir)
+    public Known Known { get; }
+
+    /// <summary>Stories with an error in 'requires'.</summary>
+    public HashSet<string> NoRequires { get; } = [];
+
+    /// <summary>Rules with an error, and the story of each.</summary>
+    public Dictionary<string, string?> BadRules { get; } = [];
+
+    public HashSet<string> BadFlows { get; }
+
+    /// <summary>IDs of more than one rule.</summary>
+    public HashSet<string> Repeated { get; } = [];
+
+    /// <summary>IDs of acceptance items with an error, and "story#n" for condition n of 'ensures'.</summary>
+    public HashSet<string> BadItems { get; } = [];
+
+    public HashSet<string> Overlaps { get; } = [];
+
+    public HashSet<string> Gaps { get; } = [];
+
+    public IrIndex(Map ir, Known known)
     {
         Ir = ir;
+        Known = known;
+        BadFlows = [.. known.BrokenFlows];
+        foreach (var (sid, parts) in known.Broken)
+            foreach (string part in parts)
+                if (part == "requires") NoRequires.Add(sid);
+                else if (part is not ("ensures" or "acceptance")) BadRules[part] = sid;
         Entity = ById("entities", "id");
         _entityByName = ById("entities", "name");
         Actor = ById("actors", "id");
@@ -31,6 +89,26 @@ internal sealed class IrIndex
         foreach (var n in Ir.Maps(kind)) d[n.Str(key)] = n;
         return d;
     }
+
+    /// <summary>The rule and all that is assumed when it fires are sound.</summary>
+    public bool Usable(string rule) =>
+        Rule.ContainsKey(rule) && !BadRules.ContainsKey(rule) && !(OwnerOf(rule) is { } sid && NoRequires.Contains(sid));
+
+    public string? OwnerOf(string rule) => Owner.GetValueOrDefault(rule)?.Str("id");
+
+    /// <summary>The place of a node in the sources.</summary>
+    public static string At(Map node) => node.Obj("provenance").Str("source");
+
+    /// <summary>The source of condition number i under 'requires' or 'ensures'.</summary>
+    public string Place(Map story, string key, int i)
+    {
+        object? position = Known.Kept.GetValueOrDefault(story.Str("id"))?.List(key)[i] ?? i;
+        return $"{At(story)}#{key}[{position}]";
+    }
+
+    /// <summary>The source of an acceptance item: its number is its place.</summary>
+    public static string PlaceOf(Map story, Map acceptance) =>
+        $"{At(story)}#acceptance[{int.Parse(acceptance.Str("id").Split('-')[^1], System.Globalization.CultureInfo.InvariantCulture) - 1}]";
 
     public bool HasEntityName(string name) => _entityByName.ContainsKey(name);
 

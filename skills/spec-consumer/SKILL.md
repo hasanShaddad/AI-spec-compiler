@@ -24,6 +24,13 @@ An `.aspec` file is a compiled, verified specification. People wrote the source;
 | `trace.md` | Requirement to story to rule to acceptance | When you need the business reason |
 | `manifest.json` | Short-ID map, hashes, stale list | To resolve `S15` to `STORY-015` |
 
+Two more files can be handed to you:
+
+- **A story compiled on its own** (`STORY-nnn.aspec` outside a project build) holds the prefix and the story in one file.
+- **`brd.aspec`** (first line `aspec 1.0 brd <hash>`) holds the requirements of a BRD without stories: `brd` and `section` lines, one `req REQ-nnn type priority in SEC-nn "text"` line for each requirement, then `nfr`, `constraint` and `out` lines. It says what the business wants, not how the system behaves. Use it to plan or to write stories. Do not write code from a `req` line: its rules and edge cases have not been stated or checked.
+
+`feedback.md` and `*.feedback.md` are **not** specifications. They list problems in the sources. Do not implement from them.
+
 The first line of a story file names the prefix it needs: `aspec 1.0 story <hash> needs <prefix-hash>`. If that hash differs from the first line of the `prefix.aspec` you hold, your prefix is out of date; reload it.
 
 ## Reading the prefix

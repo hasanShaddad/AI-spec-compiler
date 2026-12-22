@@ -6,9 +6,6 @@ using YamlDotNet.Core.Events;
 
 namespace SpecCompiler;
 
-/// <summary>A YAML date. It has no JSON form, so it is an error as soon as it would be hashed.</summary>
-internal sealed record YamlTimestamp(string Text, long Line);
-
 /// <summary>
 /// Loads YAML with the YAML 1.1 typing rules of the reference (PyYAML safe_load): bare yes/no/on/off are
 /// booleans, 010 is octal, 1:30 is base 60. YamlDotNet supplies the events; the typing is done here.
@@ -32,8 +29,15 @@ internal static partial class YamlLoader
     [GeneratedRegex(@"^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9]{2}:[0-9]{2}(?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)\z")]
     private static partial Regex TimestampForm();
 
+    // Limits for text that may come from outside, equal to those of the reference. A stack overflow cannot be
+    // caught and would end the host process, so a value that contains itself must never leave this class.
+    public const int MaxChars = 1_000_000, MaxNodes = 200_000, MaxDepth = 100;
+
+    public static string TooLong => $"longer than {MaxChars} characters";
+
     public static object? Load(string text)
     {
+        if (text.Length > MaxChars && PyText.Length(text) > MaxChars) throw new SourceException(TooLong);
         try
         {
             return new Reader(new Parser(new StringReader(text))).Document();
@@ -50,9 +54,12 @@ internal static partial class YamlLoader
 
     private sealed class Reader(IParser parser)
     {
-        private const int MaxDepth = 100;   // a stack overflow cannot be caught and would end the host process
-        private readonly Dictionary<AnchorName, object?> _anchors = [];
-        private int _depth;
+        /// <summary>What an anchor stands for, and its size when written out. Closed is false while it is being read.</summary>
+        private sealed record Anchored(object? Value, int Nodes, int Height, bool Closed);
+
+        private readonly Dictionary<AnchorName, Anchored> _anchors = [];
+        private int _depth, _nodes;
+        private int _height;   // of the tallest child read so far in the current collection
 
         public object? Document()
         {
@@ -67,39 +74,54 @@ internal static partial class YamlLoader
 
         private object? Node()
         {
-            if (++_depth > MaxDepth) throw new SourceException($"line {parser.Current!.Start.Line}: nested more than {MaxDepth} levels deep");
-            try { return NodeAtDepth(); }
-            finally { _depth--; }
+            long line = parser.Current!.Start.Line;
+            if (parser.TryConsume<AnchorAlias>(out var alias))
+            {
+                if (!_anchors.TryGetValue(alias.Value, out var known))
+                    throw new SourceException($"line {line}: undefined alias '{alias.Value}'");
+                if (!known.Closed)
+                    throw new SourceException($"line {line}: alias '{alias.Value}' refers to a collection that contains it");
+                Count(line, known.Nodes, known.Height);
+                _height = Math.Max(_height, known.Height);
+                return known.Value;
+            }
+            int before = _nodes, siblings = _height;
+            Count(line, 1, 1);
+            var anchor = ((NodeEvent)parser.Current!).Anchor;
+            var open = new Anchored(null, 0, 0, Closed: false);
+            if (!anchor.IsEmpty) _anchors[anchor] = open;   // YAML allows an anchor again: it then stands for the later value
+            _depth++;
+            _height = 0;
+            object? value = Content();
+            _depth--;
+            int height = _height + 1;
+            _height = Math.Max(siblings, height);
+            if (!anchor.IsEmpty && ReferenceEquals(_anchors[anchor], open)) _anchors[anchor] = new(value, _nodes - before, height, Closed: true);
+            return value;
         }
 
-        private object? NodeAtDepth()
+        /// <summary>An alias counts as if its value were written out.</summary>
+        private void Count(long line, int nodes, int height)
         {
-            if (parser.TryConsume<AnchorAlias>(out var alias))
-                return _anchors.TryGetValue(alias.Value, out var known)
-                    ? known
-                    : throw new SourceException($"line {alias.Start.Line}: undefined alias '{alias.Value}'");
-            if (parser.TryConsume<Scalar>(out var scalar))
-                return Anchor(scalar, Typed(scalar));
+            if (_depth + height > MaxDepth) throw new SourceException($"line {line}: nested more than {MaxDepth} levels deep");
+            _nodes += nodes;   // both are at most MaxNodes, so this cannot overflow
+            if (_nodes > MaxNodes) throw new SourceException($"line {line}: more than {MaxNodes} values, counting each use of an alias");
+        }
+
+        private object? Content()
+        {
+            if (parser.TryConsume<Scalar>(out var scalar)) return Typed(scalar);
             if (parser.TryConsume<SequenceStart>(out var seq))
             {
                 CheckTag(seq, "seq");
                 var list = new List<object?>();
-                Anchor(seq, list);
                 while (!parser.TryConsume<SequenceEnd>(out _)) list.Add(Node());
                 return list;
             }
-            var start = parser.Consume<MappingStart>();
-            CheckTag(start, "map");
+            CheckTag(parser.Consume<MappingStart>(), "map");
             var map = new Map();
-            Anchor(start, map);
             Fill(map);
             return map;
-        }
-
-        private object? Anchor(NodeEvent e, object? value)
-        {
-            if (!e.Anchor.IsEmpty) _anchors[e.Anchor] = value;
-            return value;
         }
 
         private void Fill(Map map)
@@ -142,7 +164,6 @@ internal static partial class YamlLoader
             null => "null",
             bool b => b ? "the boolean true" : "the boolean false",
             BigInteger or double => "the number " + PyText.Str(key),
-            YamlTimestamp => "a date",
             _ => "a collection",
         };
 
@@ -166,7 +187,7 @@ internal static partial class YamlLoader
                 if (BoolForm().IsMatch(v)) return ToBool(v);
                 if (FloatForm().IsMatch(v)) return ToFloat(v);
                 if (IntForm().IsMatch(v)) return ToInt(v, line);
-                if (TimestampForm().IsMatch(v)) return new YamlTimestamp(v, line);
+                if (TimestampForm().IsMatch(v)) throw new SourceException($"line {line}: YAML reads {v} as a date; put it in quotes");
                 return v;
             }
             string tag = s.Tag.Value;

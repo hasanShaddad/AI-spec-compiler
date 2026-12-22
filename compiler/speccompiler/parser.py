@@ -251,11 +251,15 @@ def _diag(code, node, span, message):
 
 
 def compile_story(model: Model, filename: str, raw: dict):
-    """One story file -> {'story', 'rules', 'questions', 'diagnostics'}."""
+    """One story file -> {'story', 'rules', 'questions', 'broken', 'kept', 'diagnostics'}.
+
+    broken: IDs of rules, and keys of the story, that hold a sentence with an error. kept: for 'requires' and
+    'ensures', the position in the source of each condition in the IR.
+    """
     sid = raw["id"]
-    num = int(re.sub(r"\D", "", sid))
+    num = int(re.sub(r"\D", "", str(sid)) or 0)
     src = f"stories/{filename}"
-    diags, questions = [], []
+    diags, questions, broken, kept = [], [], [], {}
 
     def problem(exc, span, sentence):
         if isinstance(exc, ResolveError):
@@ -267,24 +271,37 @@ def compile_story(model: Model, filename: str, raw: dict):
                               "provenance": prov(span)})
             diags.append(_diag("E-FREE-TEXT", sid, span, f"{exc} in: {sentence}"))
 
-    actor = model.name_of(raw["actor"])
+    actor = model.name_of(raw.get("actor", ""))
     if actor not in model.actors:
-        diags.append(_diag("E-REF", sid, f"{src}#actor", f"unknown actor '{raw['actor']}'"))
+        diags.append(_diag("E-REF", sid, f"{src}#actor", f"unknown actor '{raw['actor']}'") if "actor" in raw
+                     else _diag("E-SOURCE", sid, src, "missing key 'actor'"))
     uses = [model.name_of(u) for u in raw.get("uses") or []]
     for u in uses:
         if u not in model.entities:
             diags.append(_diag("E-REF", sid, f"{src}#uses", f"unknown entity '{u}'"))
-    if any(d["code"] == "E-REF" for d in diags):
-        return {"story": None, "rules": [], "questions": [], "diagnostics": diags}
+    known_actor = actor in model.actors
+    if any(u not in model.entities for u in uses):   # no attribute could be resolved: every sentence would fail
+        return {"story": None, "rules": [], "questions": [], "broken": [], "kept": {}, "diagnostics": diags}
+
+    def failed(part, exc, span, sentence):
+        problem(exc, span, sentence)
+        if part not in broken:
+            broken.append(part)
 
     def parse_list(key, method):
+        """[(position in the source, node)] of the sentences without an error."""
         out = []
         for i, sentence in enumerate(raw.get(key) or []):
             try:
-                out.append(getattr(SentenceParser(model, uses), method)(sentence))
+                out.append((i, getattr(SentenceParser(model, uses), method)(sentence)))
             except (ParseError, ResolveError) as exc:
-                problem(exc, f"{src}#{key}[{i}]", sentence)
+                failed(key, exc, f"{src}#{key}[{i}]", sentence)
         return out
+
+    def conditions(key):
+        found = parse_list(key, "condition")
+        kept[key] = [i for i, _ in found]
+        return [node for _, node in found]
 
     rules = []
     for rid, sentences in (raw.get("rules") or {}).items():
@@ -294,14 +311,20 @@ def compile_story(model: Model, filename: str, raw: dict):
             try:
                 r = SentenceParser(model, uses).rule(sentence)
             except (ParseError, ResolveError) as exc:
-                problem(exc, span, sentence)
+                failed(rid, exc, span, sentence)
                 continue
             if rows and r["trigger"] != trig:
+                if rid not in broken:
+                    broken.append(rid)
                 diags.append(_diag("E-RULE-TRIGGER", rid, span, "all sentences of one rule must share the same trigger"))
                 continue
             trig = r["trigger"]
             rows.append({"when": r["when"], "then": r["then"], "provenance": prov(span)})
         if not rows:
+            continue
+        if not trig and not uses:
+            broken.append(rid)
+            diags.append(_diag("E-REF", rid, f"{src}#rules/{rid}", "the rule has no trigger, so the story must name an entity under 'uses'"))
             continue
         entity = trig["entity"] if trig else uses[0]
         node = {"id": rid, "entity": model.entity_id[entity],
@@ -311,14 +334,18 @@ def compile_story(model: Model, filename: str, raw: dict):
             node["trigger"] = {"event": f"{trig['entity']}.{trig['event']}", "actor": model.actor_id[trig["actor"]]}
         rules.append(node)
 
-    acceptance = [dict(id=f"AC-{num:03d}-{i + 1}", **a) for i, a in enumerate(parse_list("acceptance", "acceptance"))]
+    # An item is numbered by its place in the source, so an error in one item does not rename the others.
+    acceptance = [dict(id=f"AC-{num:03d}-{i + 1}", **a) for i, a in parse_list("acceptance", "acceptance")]
+    requires, ensures = conditions("requires"), conditions("ensures")
+    if not known_actor:
+        return {"story": None, "rules": [], "questions": questions, "broken": broken, "kept": kept, "diagnostics": diags}
     story = {
-        "id": sid, "title": str(raw["title"]), "actor": model.actor_id[actor], "goal": str(raw["goal"]),
+        "id": sid, "title": str(raw.get("title", "")), "actor": model.actor_id[actor], "goal": str(raw.get("goal", "")),
         "uses": {"entities": [model.entity_id[u] for u in uses],
                  "rules": sorted(r["id"] for r in rules),
                  "flows": sorted(f["id"] for f in model.flows if f["entity"] in uses)},
-        "requires": parse_list("requires", "condition"),
-        "ensures": parse_list("ensures", "condition"),
+        "requires": requires,
+        "ensures": ensures,
         "acceptance": acceptance,
         "provenance": prov(src),
     }
@@ -326,7 +353,7 @@ def compile_story(model: Model, filename: str, raw: dict):
         story["covers"] = sorted(str(x) for x in raw["covers"])
     if raw.get("non_goals"):
         story["nonGoals"] = [str(x) for x in raw["non_goals"]]
-    return {"story": story, "rules": rules, "questions": questions, "diagnostics": diags}
+    return {"story": story, "rules": rules, "questions": questions, "broken": broken, "kept": kept, "diagnostics": diags}
 
 
 def compile_flows(model: Model):

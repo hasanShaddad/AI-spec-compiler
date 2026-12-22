@@ -2,14 +2,17 @@ using System.Text.RegularExpressions;
 
 namespace SpecCompiler;
 
-/// <summary>The shared model contradicts itself. Reported as E-MODEL.</summary>
-internal sealed class ModelException(string message) : Exception(message);
-
-/// <summary>The shared model (model.yaml): actors, entities, flows, terms, and Arabic aliases.</summary>
+/// <summary>
+/// The shared model (model.yaml): actors, entities, flows, terms, and Arabic aliases. Read <see cref="Errors"/> after
+/// <see cref="IrEntities"/>: with one entry the model must not be used.
+/// </summary>
 internal sealed partial class Model
 {
     private readonly OrderedDictionary<string, string> _aliases = [];
     private readonly List<(Regex Pattern, string Canonical)> _patterns;
+
+    /// <summary>Contradictions inside the model, with their place. Reported as E-MODEL.</summary>
+    public List<(string Place, string Message)> Errors { get; } = [];
 
     public Map Project { get; }
     public OrderedDictionary<string, Map> Actors { get; } = [];
@@ -33,7 +36,10 @@ internal sealed partial class Model
         {
             string entity = f.Str("entity");
             if (!Entities.ContainsKey(entity))
-                throw new ModelException($"flow {f.Str("id")}: unknown entity {entity}");
+            {
+                Errors.Add(($"model.yaml#flows/{f.Str("id")}", $"flow {f.Str("id")}: unknown entity {entity}"));
+                continue;
+            }
             foreach (string ev in f.MapOrEmpty("events").Keys)
             {
                 if (!Events.TryGetValue(ev, out var owners)) Events[ev] = owners = [];
@@ -55,12 +61,12 @@ internal sealed partial class Model
     private void Add(string alias, string canonical)
     {
         string[] words = PyText.Split(Normalizer.Normalize(alias));
-        if (words.Length == 0) throw new ModelException($"empty alias for {canonical}");
+        if (words.Length == 0) { Errors.Add(("model.yaml", $"empty alias for {canonical}")); return; }
         if (words[0].StartsWith("ال", StringComparison.Ordinal) && words[0].Length > 3) words[0] = words[0][2..];
         string key = string.Join(' ', words);
         if (_aliases.TryGetValue(key, out var known) && known != canonical)
-            throw new ModelException($"alias '{alias}' maps to both {known} and {canonical}");
-        _aliases[key] = canonical;
+            Errors.Add(("model.yaml", $"alias '{alias}' maps to both {known} and {canonical}"));
+        else _aliases[key] = canonical;
     }
 
     private void CollectAliases()
@@ -159,7 +165,10 @@ internal sealed partial class Model
             {
                 string target = PyText.Str(at.Get("target"));
                 if (!Entities.ContainsKey(target))
-                    throw new ModelException($"{e.Str("name")}.{at.Str("name")}: unknown target {target}");
+                {
+                    Errors.Add(($"model.yaml#entities/{e.Str("name")}", $"{e.Str("name")}.{at.Str("name")}: unknown target {target}"));
+                    continue;
+                }
                 a["target"] = Entities[target].Need("id");
             }
             attributes.Add(a);

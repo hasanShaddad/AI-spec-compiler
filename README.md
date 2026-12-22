@@ -11,7 +11,7 @@ Before it emits anything, it checks the requirements. Conflicting rules, uncover
 
 You write requirements in plain, controlled **English, Arabic or a mix of both**.
 
-> **Status: early (0.1.0).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
+> **Status: early (0.2.0).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
 
 ## Contents
 
@@ -80,12 +80,16 @@ story S14 "Submit leave request" as Employee
 **Make a mistake**, for example change the second rule to "if requested_days is greater than 30", and the build fails:
 
 ```
-E-RULE-OVERLAP RULE-031: rows 1 and 2 both apply but give different results
+E-RULE-OVERLAP RULE-031: rows 1 and 2 both apply but give different results  [stories/STORY-014.yaml#rules/RULE-031]
     example: {"LeaveBalance.balance": 31, "LeaveRequest.requested_days": 31, "LeaveRequest.status": "Draft"}
-E-RULE-GAP RULE-031: no row covers this case
+E-RULE-GAP RULE-031: no row covers this case  [stories/STORY-014.yaml#rules/RULE-031]
     example: {"LeaveBalance.balance": 0, "LeaveRequest.requested_days": 1, "LeaveRequest.status": "Draft"}
+W-NOT-CHECKED AC-014-2: the expected result, because RULE-031 gives no single answer for these values  [stories/STORY-014.yaml#acceptance[1]]
 failed: 2 error(s); nothing emitted
+1 warning(s)
 ```
+
+One run reports every problem in the project. The same findings go to `out/feedback.md`, for a person or an AI agent: each with its place, the sentence as written, what to do, and whether an agent may correct it or a person must decide.
 
 ## Quick start
 
@@ -121,7 +125,7 @@ The result is in `examples/leave-request/out/`:
 | `trace.md` | Requirement to story to rule to acceptance item (projects with a `brd.yaml`) |
 | `ir.json` | The typed intermediate representation |
 | `manifest.json` | Hashes of every source and output |
-| `diagnostics.json` | Errors and warnings |
+| `diagnostics.json`, `feedback.md` | Errors and warnings, for programs and for people and agents |
 
 **As a .NET library**, from [NuGet](https://www.nuget.org/packages/AISpecCompiler), inside your own application, text in and text out:
 
@@ -130,7 +134,8 @@ dotnet add package AISpecCompiler
 ```
 
 ```csharp
-SpecResult result = Compiler.Compile(new SpecSources { Model = modelYaml, Brd = brdYaml, Stories = stories });
+SpecResult result = Compiler.CompileStory(storyYaml, modelYaml, brdYaml);   // one story; or CompileBrd, or Compile for a project
+string answer = result.Success ? result.Text! : result.Feedback!;           // the specification, or every problem
 ```
 
 [Library guide](dotnet/src/SpecCompiler/PACKAGE.md): samples, errors, API and limits.
@@ -182,7 +187,7 @@ See [`examples/leave-request-ar`](examples/leave-request-ar) for the story above
 
 The output is plain text, so any agent that reads files can use it. Two agent skills ship in [`skills/`](skills):
 
-- **`spec-author`** helps an agent turn a free-text BRD into the controlled language. It proposes; a person approves; the compiler judges.
+- **`spec-author`** helps an agent turn a free-text BRD into the controlled language. It proposes; a person approves; the compiler judges. Problems that need a business decision go to a person.
 - **`spec-consumer`** teaches an agent to read `.aspec` files and to implement, test and review against them.
 
 Claude Code finds both in `.claude/skills/` when you open this repository. For another project, copy the skill folders there.
@@ -196,6 +201,7 @@ Claude Code finds both in `.claude/skills/` when you open this repository. For a
 | [Diagnostics reference](docs/diagnostics.md) | What each error means and how to fix it |
 | [Architecture](docs/architecture.md) | Stages, source files, hashing and caching |
 | [Compiler logic](spec/compiler-logic.md) | The algorithms, independent of any programming language |
+| [Fixes](spec/fixes.json) | For each code, what to do and who may do it, as JSON |
 | [IR schema](spec/ir.schema.json) | The intermediate representation as JSON Schema |
 | [.NET port](dotnet/README.md) and [Python reference](compiler/README.md) | Building, testing and differences |
 | [White paper](docs/whitepaper.md) | The reasoning, related work and evaluation plan |
@@ -203,7 +209,7 @@ Claude Code finds both in `.claude/skills/` when you open this repository. For a
 
 ## Status and limits
 
-**Works today:** parsing in English, Arabic and mixed sentences; every check in the diagnostics reference; `.aspec` output; traceability; incremental builds; a Python and a .NET implementation that produce the same files; a .NET library for use inside an application.
+**Works today:** parsing in English, Arabic and mixed sentences; every check in the diagnostics reference; `.aspec` output; traceability; incremental builds; a Python and a .NET implementation that produce the same files; a .NET library for use inside an application, also for one story or one BRD at a time.
 
 **Not there yet:**
 

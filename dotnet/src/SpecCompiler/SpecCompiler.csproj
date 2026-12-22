@@ -15,8 +15,11 @@
     <!-- no paths of the build machine in the package -->
     <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
-    <Version>0.1.3</Version>
-    <PackageReleaseNotes>Package logo and a clearer description. The compiler is the same as in 0.1.2.</PackageReleaseNotes>
+    <Version>0.2.0</Version>
+    <PackageReleaseNotes>New: compile one story (CompileStory) or one BRD (CompileBrd), and compile files to files (CompileStoryFile, CompileBrdFile, CompileFolder).
+New: one call returns every problem, not only the first ones. SpecResult.Feedback holds them for a person or an AI agent, with the sentence, the fix and who may make it.
+Security: YAML that refers to itself no longer ends the process, the size of a source is limited, and YamlDotNet is updated to 18.1.2 (GHSA-r5w3-c3gf-w53h). Update from every earlier version.
+Changed: the message of E-SOURCE no longer starts with the file name; it is in Node and Source.</PackageReleaseNotes>
     <Authors>Hassan Shaddad</Authors>
     <Description>Turn a BRD and user stories into a short, checked spec that AI coding agents can build from. It finds conflicting rules, missing cases and uncovered requirements before any code is written. English and Arabic. Deterministic, with no LLM calls.</Description>
     <PackageTags>spec-driven-development;ai-agents;requirements;brd;user-stories;ears;gherkin;z3;arabic</PackageTags>
@@ -30,12 +33,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Z3" Version="4.12.2" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The schema in spec/ is the contract; the assembly carries a copy of it. -->
     <EmbeddedResource Include="../../../spec/ir.schema.json" LogicalName="ir.schema.json" />
+    <EmbeddedResource Include="../../../spec/fixes.json" LogicalName="fixes.json" />
     <!-- exported from icon.svg -->
     <None Include="icon.png" Pack="true" PackagePath="/" />
     <None Include="PACKAGE.md" Pack="true" PackagePath="/" />

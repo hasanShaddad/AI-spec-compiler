@@ -124,7 +124,9 @@ public sealed class PortTests
     {
         using var p = new TestProject(Brd);
         p.Edit("brd.yaml", "version: \"1.0\"", "version: 2026-01-01");
-        Assert.Contains("reads 2026-01-01 as a date", Assert.Throws<SourceException>(() => p.Build()).Message);
+        var d = Assert.Single(p.Build().Errors());
+        Assert.Equal(("E-SOURCE", "brd.yaml"), (d.Str("code"), d.Str("node_id")));
+        Assert.Matches("^line [0-9]+: YAML reads 2026-01-01 as a date; put it in quotes$", d.Str("message"));
     }
 
     // ---- schema --------------------------------------------------------
@@ -176,7 +178,31 @@ public sealed class PortTests
     {
         using var p = new TestProject();
         p.EditStory("id: STORY-014\n", "");
-        var (code, _, err) = Run("build", p.Dir);
-        Assert.Equal((1, "speccompiler: error: stories/STORY-014.yaml: missing key 'id'"), (code, err.Trim()));
+        var (code, text, err) = Run("build", p.Dir);
+        Assert.Equal((1, ""), (code, err));
+        Assert.StartsWith("E-SOURCE stories/STORY-014.yaml: missing key 'id'  [stories/STORY-014.yaml]", text);
+    }
+
+    [Fact]
+    public void One_story_and_one_brd()
+    {
+        using var p = new TestProject(Brd);
+        string story = p.PathOf("stories/STORY-015.yaml"), model = p.PathOf("model.yaml"), brd = p.PathOf("brd.yaml"), o = p.PathOf("o");
+        var built = Run("story", story, "--model", model, "--brd=" + brd, "-o", o);
+        Assert.Equal((0, $"built: {Path.Combine(o, "STORY-015.aspec")}"), (built.Code, built.Out.Trim()));
+        Assert.Equal(0, Run("brd", brd, "--model", model, "--out=" + o).Code);
+        Assert.StartsWith("aspec 1.0 brd ", p.Read("o/brd.aspec"));
+
+        var alone = Run("story", story, "-o", o);                 // no model
+        Assert.Equal(1, alone.Code);
+        Assert.Contains("E-NO-MODEL STORY-015: ", alone.Out);
+        Assert.Contains($"feedback: {Path.Combine(o, "STORY-015.feedback.md")}", alone.Out);
+
+        Assert.Equal(2, Run("story").Code);
+        Assert.Equal(2, Run("story", story, "--model").Code);
+        Assert.Equal(2, Run("story", story, "--force").Code);
+        Assert.Equal(2, Run("brd", brd, "--brd", brd).Code);
+        Assert.Equal(2, Run("build", p.Dir, "--model", model).Code);
+        Assert.Equal(1, Run("story", p.PathOf("missing.yaml"), "--model", model).Code);
     }
 }
