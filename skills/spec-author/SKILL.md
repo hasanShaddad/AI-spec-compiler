@@ -282,7 +282,7 @@ In the table, **ask** marks the codes with `fix_by: human`.
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `E-SOURCE` | A file is not valid YAML, lacks a key or repeats one | Correct the place in the message; when a key is repeated, keep the content of both |
-| `W-UNKNOWN-KEY` | A key the compiler does not read, often a misspelling | Correct the spelling and keep the content (versions after 0.2.0) |
+| `W-UNKNOWN-KEY` | A key the compiler does not read, often a misspelling | Correct the spelling and keep the content (versions after 0.2.1) |
 | `E-FREE-TEXT` | Sentence is outside the patterns | Rewrite it with the patterns; show the owner the rewrite |
 | `E-SCHEMA` | A part is missing or has a wrong form, such as an ID | Correct the part at the path shown |
 | `E-REF` | Unknown actor, entity, attribute, event or requirement | Fix the spelling, or propose adding the name to `model.yaml` and ask |

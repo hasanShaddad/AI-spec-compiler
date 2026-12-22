@@ -11,7 +11,7 @@ Before it emits anything, it checks the requirements. Conflicting rules, uncover
 
 You write requirements in plain, controlled **English, Arabic or a mix of both**.
 
-> **Status: early (0.2.0).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
+> **Status: early (0.2.1).** The compiler works and is tested. Whether agents make fewer mistakes with its output than with ordinary markdown has not been measured yet. See [Status and limits](#status-and-limits).
 
 ## Contents
 

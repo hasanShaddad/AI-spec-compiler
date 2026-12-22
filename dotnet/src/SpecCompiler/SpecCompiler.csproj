@@ -15,11 +15,10 @@
     <!-- no paths of the build machine in the package -->
     <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <Copyright>Copyright 2026 Hassan Shaddad</Copyright>
-    <Version>0.2.0</Version>
-    <PackageReleaseNotes>New: compile one story (CompileStory) or one BRD (CompileBrd), and compile files to files (CompileStoryFile, CompileBrdFile, CompileFolder).
-New: one call returns every problem, not only the first ones. SpecResult.Feedback holds them for a person or an AI agent, with the sentence, the fix and who may make it.
-Security: YAML that refers to itself no longer ends the process, the size of a source is limited, and YamlDotNet is updated to 18.1.2 (GHSA-r5w3-c3gf-w53h). Update from every earlier version.
-Changed: the message of E-SOURCE no longer starts with the file name; it is in Node and Source.</PackageReleaseNotes>
+    <Version>0.2.1</Version>
+    <PackageReleaseNotes>Documentation only. The code is the same as in 0.2.0.
+New in the guide: how to compile files, how to compile stories from Azure DevOps, how to work with an AI agent, and every key of the model and of a story.
+Security, for users of 0.1.x: update. 0.2.0 fixed two problems with YAML from outside (GHSA-r5w3-c3gf-w53h and YAML that refers to itself).</PackageReleaseNotes>
     <Authors>Hassan Shaddad</Authors>
     <Description>Turn a BRD and user stories into a short, checked spec that AI coding agents can build from. It finds conflicting rules, missing cases and uncovered requirements before any code is written. English and Arabic. Deterministic, with no LLM calls.</Description>
     <PackageTags>spec-driven-development;ai-agents;requirements;brd;user-stories;ears;gherkin;z3;arabic</PackageTags>
